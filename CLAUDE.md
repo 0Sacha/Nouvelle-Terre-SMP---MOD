@@ -54,9 +54,14 @@ Branches : `neoforge-natif-1.21.1` est la **branche de travail** — tout s'y co
 
 ## Instance de test locale (portage NeoForge)
 
-ModrinthApp, profil **« NeoForge 1.20.1 »** (nom de dossier trompeur — tourne
-réellement en 1.21.1 NeoForge, `%APPDATA%\ModrinthApp\profiles\NeoForge 1.20.1\`).
-C'est là que le portage natif a été validé, séparément de la vraie SMP.
+⚠ **Noms trompeurs** (état au 21/11) : dans l'app Modrinth, l'instance **« NeoForge 1.21.1 »**
+(dossier `%APPDATA%\ModrinthApp\profiles\NeoForge 1.20.1\`) est l'**instance de jeu de Sacha
+sur la production** ; l'instance **« TEST - NeoForge 1.21.1 »** (dossier `profiles\NeoForge 1.21.1\`)
+sert aux tests. Les deux tournent en NeoForge 1.21.1. Le portage natif avait été validé dans le
+dossier `NeoForge 1.20.1`, avant qu'il ne devienne l'instance de jeu.
+⚠ L'app Modrinth tient sa propre base des fichiers de chaque instance : ne pas ajouter, retirer
+ni remplacer de mods à la main dans ces dossiers (enregistrements fantômes, « Update all »
+bloqué le 21/11). Seule exception : le jar de Nouvelle Terre Bridge, à la demande de Sacha.
 - Le profil **`nouvelle-terre-mod (1)`** est l'ancien client 1.20.1 Fabric d'avant la
   migration — archive, plus utilisé.
 - Le mod (`shards.json`, `seuils-shop.json`, `production.json`,
