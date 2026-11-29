@@ -134,9 +134,9 @@ Les modifications ailleurs dans le mod se limitent à **une ligne** dans le dém
 dépendance vers l'API de Simple Voice Chat (`build.gradle`, en `compileOnly` : rien n'est
 embarqué).
 
-Toutes les modifications sont visibles d'un coup dans la pull request :
-[#8 — 2.4.0](https://github.com/0Sacha/Nouvelle-Terre-SMP---MOD/pull/8/files)
-(onglet « Files changed »).
+Les modifications sont visibles dans deux pull requests (onglet « Files changed ») :
+[#8 — 2.4.0, le tunnel](https://github.com/0Sacha/Nouvelle-Terre-SMP---MOD/pull/8/files) et
+[#9 — 2.4.1, les garde-fous](https://github.com/0Sacha/Nouvelle-Terre-SMP---MOD/pull/9/files).
 
 ## Indépendance du code (futur addon séparé)
 
