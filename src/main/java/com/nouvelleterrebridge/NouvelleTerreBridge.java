@@ -181,6 +181,10 @@ public class NouvelleTerreBridge {
         MaintenanceMode.load();
         LOGGER.info("[NouvelleTerreBridge] Configuration chargée : url={}", config.getBotUrl());
 
+        // Tunnel vocal : après la config (option tunnelVocal). Ne fait rien sans Simple
+        // Voice Chat ; le canal réseau est facultatif, un client plus ancien se connecte quand même.
+        com.nouvelleterrebridge.vocal.VocalIntegration.init(modEventBus);
+
         EventQueue.getInstance().charger();
         EventDispatcher.init(config);
 

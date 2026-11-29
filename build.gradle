@@ -37,6 +37,11 @@ repositories {
 		url = "https://api.modrinth.com/maven"
 		content { includeGroup "maven.modrinth" }
 	}
+	// API de Simple Voice Chat, publiée par son auteur.
+	maven {
+		url = "https://maven.maxhenkel.de/repository/public"
+		content { includeGroup "de.maxhenkel.voicechat" }
+	}
 }
 
 dependencies {
@@ -47,6 +52,10 @@ dependencies {
 	// Module de vente pour sacs à dos (package `sac`). compileOnly : le mod démarre sans,
 	// l'objet n'est simplement pas enregistré. Version = celle du pack en production.
 	compileOnly "maven.modrinth:sophisticated-core:1.21.1-1.5.1.2341"
+
+	// Tunnel vocal (package `vocal`). compileOnly : sans Simple Voice Chat, rien n'est branché.
+	// 2.6.20 = API embarquée par la version du pack la plus ancienne (client 2.6.23).
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:2.6.20"
 }
 
 processResources {

@@ -47,16 +47,36 @@ Branches : `neoforge-natif-1.21.1` est la **branche de travail** — tout s'y co
 - Bot : `https://github.com/0Sacha/Nouvelle-Terre-SMP---Discord-BOT.git`
 
 ## Infrastructure
-- Serveur Minecraft : Minestrator — IP `91.197.6.86`, port `24314`
+- Serveur Minecraft : MineStrator — IP `91.197.6.86`, port `24314`
 - RCON port : `40539` (pas le 25575 par défaut)
-- Bot Discord : Railway (Node.js), user `Nouvelle Terre#9576`
+- Bot Discord : Railway (Node.js), user `Nouvelle Terre#9576` — détail dans le `CLAUDE.md` du bot
 - Guild ID : `1508123190797406432`
+
+⚠ **Passage en hébergement local prévu** (annoncé par Sacha le 29/11) : le serveur quittera
+MineStrator, et le bot tournera sur la même machine (Railway abandonné). Ce qui en dépend ici :
+- le déploiement automatique (`.github/workflows/build.yml`) envoie le JAR par SFTP chez
+  MineStrator : il sera à remplacer (copie manuelle ou autre cible) ;
+- « Mettre en ligne », étape 5 (redémarrage depuis le panel MineStrator) ;
+- `config/nouvelle-terre-bridge.json` du serveur : `botUrl` passe à `http://localhost:3001`
+  si le bot tourne sur la même machine ;
+- le rappel d'expiration MineStrator du bot (`/renouvellement`) a déjà été retiré.
+
+### Ce que le mod attend du bot
+Routes appelées par `http/EventDispatcher` : `POST /event`, `GET /joueur/{uuid}`,
+`GET /personnages`, `GET /personnages/{pseudo}` (secret en paramètre). Les événements envoyés
+sont listés dans « Événements bot Discord ». Le bot ignore tout autre type : un nouvel
+événement demande une modification des deux dépôts.
 
 ## Instance de test locale (portage NeoForge)
 
-ModrinthApp, profil **« NeoForge 1.20.1 »** (nom de dossier trompeur — tourne
-réellement en 1.21.1 NeoForge, `%APPDATA%\ModrinthApp\profiles\NeoForge 1.20.1\`).
-C'est là que le portage natif a été validé, séparément de la vraie SMP.
+⚠ **Noms trompeurs** (état au 21/11) : dans l'app Modrinth, l'instance **« NeoForge 1.21.1 »**
+(dossier `%APPDATA%\ModrinthApp\profiles\NeoForge 1.20.1\`) est l'**instance de jeu de Sacha
+sur la production** ; l'instance **« TEST - NeoForge 1.21.1 »** (dossier `profiles\NeoForge 1.21.1\`)
+sert aux tests. Les deux tournent en NeoForge 1.21.1. Le portage natif avait été validé dans le
+dossier `NeoForge 1.20.1`, avant qu'il ne devienne l'instance de jeu.
+⚠ L'app Modrinth tient sa propre base des fichiers de chaque instance : ne pas ajouter, retirer
+ni remplacer de mods à la main dans ces dossiers (enregistrements fantômes, « Update all »
+bloqué le 21/11). Seule exception : le jar de Nouvelle Terre Bridge, à la demande de Sacha.
 - Le profil **`nouvelle-terre-mod (1)`** est l'ancien client 1.20.1 Fabric d'avant la
   migration — archive, plus utilisé.
 - Le mod (`shards.json`, `seuils-shop.json`, `production.json`,
@@ -108,7 +128,7 @@ redémarrage reste manuel). Ne jamais y envoyer un build non testé en local.
 3. Pull request vers `main` (`gh pr create --base main`).
 4. **C'est Sacha qui fusionne la PR** : la fusion déclenche le déploiement, et le mode de
    permission de Claude Code la refuse. Ne pas chercher à la contourner.
-5. Redémarrer le serveur depuis le panel MineStrator.
+5. Redémarrer le serveur depuis le panel MineStrator (tant que le serveur y est hébergé).
 6. Sur Discord, Sacha lance les deux commandes du bot (propriétaire uniquement) :
    - `/changelog publier` → les nouveautés, dans le salon changelog ;
    - `/changelog installation` → uniquement la marche à suivre (remplacer le JAR, mods à
@@ -138,7 +158,8 @@ joueurs — en premier lieu la mémoire laissée par défaut dans le lanceur.
 ## Convention de version
 - Format : `x.y.z` semver (dans `gradle.properties` → `mod_version`) — le suffixe `-beta` a été abandonné en 1.0.0
 - **Incrémenter la version avant chaque rebuild/push.**
-- Version actuelle : `2.3.1` (vente rapide — voir « Vente rapide »)
+- Version actuelle : `2.4.0` (tunnel vocal — voir « Tunnel vocal », **non publiée, en test**)
+  - 2.4.0 : tunnel vocal, `/vocal udp|tcp` réservé aux admins (udp par défaut)
   - 2.3.1 : plus aucun texte gras ni ombré dans les écrans (`client/Texte`), infobulles du « Tout vendre »
   - 2.3.0 : « Tout vendre » au Shop Serveur, module de vente pour sacs à dos
   - 2.2.3 : Parchemin refait sur le modèle du Guide (liste + volet de détail, icônes d'objets)
@@ -278,8 +299,8 @@ de données et le bot — à ne faire que sur décision explicite.
 - Source de vérité : `shards.json` sur le serveur (`LocalEconomy.java`)
 - Toutes les opérations sont instantanées (pas d'HTTP pour le gameplay)
 - Après chaque op, événement async vers le bot pour sync DB Discord
-- `ECONOMY_SALARY` = notification only côté bot (ne pas appeler `db.addShards`, déjà fait via `ECONOMY_REWARD`)
-- `PLAYER_JOIN` inclut `balance` → bot fait `UPDATE joueurs SET shards=? WHERE uuid=?` pour resync au login
+- `PLAYER_JOIN` inclut `balance` → le bot réécrit le solde du joueur (recherche par UUID,
+  avec ou sans tirets) pour resync au login
 - **Coupures (1.4.0, `ShardDenominations`)** : 6 items de monnaie — 1, 5, 10, 20, 50, 100 ◆.
   Uniquement du rangement : retirer 5 000 ◆ en pièces de 1 remplissait 78 piles d'inventaire.
   Une coupure de 100 vaut exactement cent pièces de 1, il n'y a **aucune** logique de change
@@ -347,13 +368,13 @@ de données et le bot — à ne faire que sur décision explicite.
 ### Anti-exploit de production (1.4.0)
 La production n'est censée compter que la matière qui **entre** réellement dans le monde.
 Deux boucles la contournaient, toutes deux fermées :
-- **Poser/casser** (`PlacedBlockTracker` + `BlockItemMixin`) : poser puis recasser le même bloc
+- **Poser/casser** (`PlacedBlockTracker`, marqué par `BlockEvent.EntityPlaceEvent` dans `NouvelleTerreBridge`) : poser puis recasser le même bloc
   512 fois débloquait l'item aussi sûrement que d'en produire 512. Tout bloc posé par un joueur
   est marqué ; le casser consomme la marque et **ne compte pas**.
   Table bornée à 200 000 positions en éviction LRU, non persistée : la marque est posée à la pose,
   donc toujours plus récente que la casse qu'elle annule. Un redémarrage entre les deux fait
   repasser le bloc pour naturel — marginal, et non exploitable sans redémarrer le serveur.
-- **Compacter/décompacter** (`CraftingResultSlotMixin`) : 9 diamants → 1 bloc → 9 diamants
+- **Compacter/décompacter** (`PlayerEvent.ItemCraftedEvent` dans `NouvelleTerreBridge`) : 9 diamants → 1 bloc → 9 diamants
   créditait les deux compteurs à chaque tour. Le décompactage retire maintenant 1 du compteur
   du bloc et ne crédite rien → cycle neutre. Le compactage reste compté.
 ⚠ Ne pas « corriger » le compactage en le décomptant : fabriquer réellement des blocs est la
@@ -561,6 +582,63 @@ sac qui la porte revend seul, toutes les 5 s, tout ce qu'il contient de rachetab
 - Le modèle superpose le fond de module **du mod de sacs** (référencé, pas copié) et notre
   losange or. Sans Sophisticated Backpacks, ni l'objet ni la recette n'existent.
 
+## Tunnel vocal (2.4.0, package `vocal`)
+
+Demande de Sacha (29/11), en vue de l'hébergement local : pouvoir faire parler les joueurs
+sur **Simple Voice Chat** sans ouvrir son port (24454 UDP), en faisant passer la voix par la
+connexion du jeu (port 25565, TCP).
+
+- **Deux réglages distincts** (Sacha, 29/11 — ne pas les confondre) :
+  - l'**addon** lui-même : option `tunnelVocal` de `config/nouvelle-terre-bridge.json`,
+    **activée par défaut** (« quelqu'un qui met l'addon dans son serveur, c'est pas pour qu'il
+    soit désactivé »). À `false` : pas de `/vocal`, pas de canal, pas de socket. Absente d'un
+    fichier existant = activée. Lue au lancement (`VocalIntegration.init`, **après** `ModConfig.charger()`).
+    Quand le tunnel deviendra un addon séparé, l'option ira dans sa propre config.
+  - le **mode** : `udp` par défaut, comme Simple Voice Chat sans addon. Il ne passe **jamais
+    tout seul** en tcp : c'est un admin qui tape `/vocal tcp`.
+- **C'est le serveur qui choisit le mode, pour tout le monde** (décision de Sacha) : sans port du
+  vocal ouvert, personne ne peut parler en UDP, un choix par joueur n'a donc pas de sens.
+  - `/vocal` (op 4, comme `/nt-maintenance`) : mode en cours, et celui du prochain démarrage.
+  - `/vocal udp` : port du vocal, à ouvrir sur la box. **Mode par défaut.**
+  - `/vocal tcp` : par la connexion du jeu, aucun port en plus.
+  - Gardé dans `nouvelle-terre-vocal.json` à la racine du serveur (`ModeVocal`, écriture
+    atomique), appliqué au **prochain redémarrage** : le canal du tunnel se déclare au
+    chargement du mod, et chaque client doit de toute façon reconnecter son vocal.
+  - Les joueurs ne tapent rien : leur jeu suit le mode du serveur.
+  ⚠ Les messages décrivent le mode tcp comme « parler sans ouvrir de port », **pas** comme un
+  secours « si le vocal ne marche pas chez toi » — Sacha a refusé cette formulation.
+- **En udp, le mod ne se branche pas du tout** sur Simple Voice Chat (comportement d'origine strict).
+  ⚠ En tcp, le transport de **toute** la voix passe par `SocketServeurMixte`, UDP compris (pour les
+  clients plus anciens) : un bug y couperait le vocal de tous. La partie UDP est le socket d'origine
+  de Simple Voice Chat (`VoicechatSocketImpl`, instancié par réflexion — classe hors API), le mixte
+  ne fait que fusionner deux files de lecture et aiguiller l'envoi. Repli sur `SocketUdp` si la
+  classe change. Retour arrière : `/vocal udp` puis redémarrer.
+- **API utilisée** : `VoicechatServerStartingEvent.setSocketImplementation` et
+  `ClientVoicechatInitializationEvent.setSocketImplementation` (API `voicechat-api` 2.6.20,
+  `compileOnly`, dépôt `maven.maxhenkel.de`). `PluginVocal` est découvert par Simple Voice Chat
+  via `@ForgeVoicechatPlugin`. Si un autre addon a déjà remplacé le transport, on n'y touche pas.
+- **Adresses fictives** (`TunnelServeur`) : Simple Voice Chat reconnaît un client à l'adresse de
+  ses paquets et lui répond là. Un joueur en tunnel reçoit une adresse de la plage réservée
+  240.0.0.0/4 ; l'aiguillage se fait **par la plage** et non par la table, pour qu'un paquet
+  destiné à un joueur parti ne reparte pas en UDP. Table vidée à la déconnexion.
+- **Canal `nouvelle-terre-bridge:vocal`** déclaré **à part de `NtNet`** et **facultatif**
+  (`optional()`) : tous les canaux de `NtNet` sont obligatoires, et un canal obligatoire de plus
+  aurait pu faire refuser les clients 2.3.1 par un serveur 2.4.0. Traité sur le **fil réseau**
+  (`HandlerThread.NETWORK`) : sur le fil principal, chaque paquet attendrait le tick suivant.
+- **Comment le client sait** : un serveur dédié ne déclare le canal qu'en mode tcp, le client le
+  voit par `hasChannel`. Le client, lui, le déclare toujours. En solo, le serveur intégré le
+  déclare donc toujours : c'est le `nouvelle-terre-vocal.json` du dossier du jeu qui fait foi.
+- Un client 2.3.1 sur un serveur en tcp reste en UDP : il n'aura de vocal que si le port est ouvert.
+- **Addon séparé, prévu à terme** (Sacha, 29/11) : le tunnel doit pouvoir sortir du mod pour
+  servir dans un autre modpack. D'où les règles du package, à garder :
+  - `vocal/` ne dépend du reste du mod que par `NtPayload` (codec d'octets bruts),
+    `NouvelleTerreBridge.MOD_ID`/`LOGGER`/`config.isTunnelVocal()` et `util/FichierSur` — à remplacer par l'équivalent de
+    l'addon, rien d'autre ;
+  - aucune autre classe du mod ne cite `vocal/` hormis `VocalIntegration.init` (une ligne dans
+    le constructeur du mod).
+  ⚠ À l'extraction, l'**identifiant du canal changera** (`<addon>:vocal`) : client et serveur
+  devront avoir le même composant (mod ou addon), sinon le client reste en UDP.
+
 ## Parchemin (1.3.0, écran refait en 2.2.3)
 - Item `nouvelle-terre-bridge:parchemin` — terminal portatif, clic droit → `HubScreen`.
   Nom identique en fr_fr et en_us : « Parchemin » (traduire par « Scroll » cassait la DA RP).
@@ -636,22 +714,16 @@ Discord vers « Capture d'écran.png » en contient (apostrophe, accents, espace
 La méthode renvoie le **motif** du refus, pas un booléen : le joueur doit savoir ce qui coince.
 
 ⚠ `RemoteImage` **réduit** les images trop grandes au lieu de les refuser. Une photo de
-téléphone fait couramment 2160×2880 : l ancien garde-fou (rejet au-delà de 2048 px) écartait
-donc le cas d usage le plus courant, sans rien dire. `resizeSubRectTo` la ramène à 512 px sur
+téléphone fait couramment 2160×2880 : l'ancien garde-fou (rejet au-delà de 2048 px) écartait
+donc le cas d'usage le plus courant, sans rien dire. `resizeSubRectTo` la ramène à 512 px sur
 le plus grand côté — une texture 2160×2880 en RGBA pèserait ~25 Mo par annonce.
-L affichage conserve les proportions : une photo portrait étirée dans un cadre paysage
+L'affichage conserve les proportions : une photo portrait étirée dans un cadre paysage
 devient méconnaissable.
 
 ⚠ `RemoteImage` envoie un **User-Agent de navigateur**. Le CDN de Discord répond `403` à un
 agent inconnu : avec l'ancien `User-Agent: NouvelleTerreBridge`, *toutes* les images
 échouaient silencieusement, y compris celles dont l'URL était parfaitement valide. Le code
 HTTP est désormais journalisé en cas de refus.
-Le `.webp` passe la validation mais ne s'affichera pas : le décodeur d'images du jeu (STB)
-ne le gère pas.
-⚠ Ne pas l'ouvrir à une URL libre : une annonce est vue par tous, donc chaque client
-téléchargerait l'URL — une annonce piégée récolterait l'IP de tous les curieux.
-La comparaison d'hôte accepte l'égalité ou un vrai sous-domaine (`.` + hôte), sinon
-`cdn.discordapp.com.pirate.fr` passerait pour Discord.
 Côté client, `RemoteImage` télécharge sur un pool de threads démon (jamais dans la boucle
 de rendu), plafonne à 2 Mo, et enregistre la texture via `client.execute` — le gestionnaire
 de textures n'accepte que le fil client. L'URL est **revalidée côté client** avant l'appel
@@ -760,7 +832,7 @@ entre joueurs.
 - **Tab list** : **scoreboard team** côté serveur — `"nt_" + uuid[0..8]`, prefix=`"§fNomRP §8(§7"`, suffix=`"§8)"`.
   Minecraft affiche nativement `NomRP (pseudo)`. Créée après `fetchNomRP`, supprimée à la déconnexion.
   `PlayerListEntry.displayName` reste null → Minecraft utilise le team prefix/suffix. ✓
-- **Chat** : `ServerMessageEvents.ALLOW_CHAT_MESSAGE` — annule le message signé, rebroadcast
+- **Chat** : `ServerChatEvent` (NeoForge) — annule le message signé, rebroadcast
   `§8<§fNomRP§8> §fcontenu` comme message système
 - **Registre** : `EventDispatcher.fetchPersonnages()` → `GET {base}/personnages?secret=...`
   → `[{ "nom_rp": "...", "pseudo_mc": "...", "en_ligne": bool/int/string }]`
@@ -791,6 +863,7 @@ entre joueurs.
 | `/server-admin` | Monitoring économique + arbitrage des litiges (op 4 uniquement) |
 | `/nt-sauvegarde` | Liste les copies de l'économie ; `restaurer <fichier>` revient en arrière (op 4) |
 | `/nt-maintenance [on [msg] \| off]` | Ferme le serveur aux non-op, état persistant (op 4) |
+| `/vocal [udp \| tcp]` | Transport du vocal pour tout le serveur, au prochain redémarrage (op 4) |
 
 > Toutes les opérations marché (vendre, acheter, retirer) se font **uniquement via `/hdv`**.
 > Virements, crédits et historique se gèrent via `/bank`.
@@ -811,7 +884,7 @@ ModConfig.java                 → Config serveur (config/nouvelle-terre-bridge.
 
 commands/
   EconomieCommand.java     → /economie bourse + admin give/take/check + constantes SEP_* + fmt()
-  HdvCommand.java          → /hdv : envoie HDV_OPEN au client via ServerPlayNetworking
+  HdvCommand.java          → /hdv : envoie HDV_OPEN au client (`NtNet.versClient`)
   BankCommand.java         → /bank : envoie BANK_OPEN au client
   LierCommand.java         → /discord — liaison compte Minecraft ↔ Discord
   ConflitCommand.java      → /conflit : envoie CONFLIT_OPEN (liste joueurs en ligne) → GUI client
@@ -908,8 +981,8 @@ item/
 events/
   PlayerEvents.java        → JOIN / LEAVE — dispatch bot, nom RP, chat RP, balance sync
                              - PLAYER_JOIN inclut balance (resync shards bot)
-                             - fetchNomRP → nomsRP cache + PlayerListS2CPacket UPDATE_DISPLAY_NAME
-                             - ALLOW_CHAT_MESSAGE → cancel signé + rebroadcast <NomRP> msg
+                             - fetchNomRP → nomsRP cache + équipe de scoreboard `nt_…` (préfixe = nom RP)
+                             - ServerChatEvent → annule le message signé + rebroadcast <NomRP> msg
                              - PLAYER_LEAVE → retire du cache + message départ RP
   ServerEvents.java        → SERVER_START / SERVER_STOP / MARKET_SYNC 3s après démarrage
 
@@ -938,6 +1011,19 @@ sac/                             ← Module de vente pour sacs à dos — voir �
   SacIntegration.java      → Enregistre le module si Sophisticated Core est présent ;
                              seule classe du package que le reste du mod peut citer
   ModuleVenteItem.java     → L'amélioration et son `Wrapper` (vente toutes les 5 s, sac porté)
+
+vocal/                           ← Tunnel vocal Simple Voice Chat — voir « Tunnel vocal »
+  VocalIntegration.java    → Canal facultatif `vocal`, commande, listeners ; seule classe que le reste
+                             du mod cite (aucun type de Simple Voice Chat)
+  ModeVocal.java           → Mode du serveur (nouvelle-terre-vocal.json), lu au lancement
+  PluginVocal.java         → @ForgeVoicechatPlugin : branche le socket serveur en mode tcp
+  PluginVocalClient.java   → (CLIENT) socket tunnel si le serveur est en tcp
+  SocketServeurMixte.java  → UDP d'origine + paquets du tunnel, aiguillage par adresse
+  SocketUdp.java           → Socket UDP de secours si celui de Simple Voice Chat est introuvable
+  TunnelServeur.java       → Adresses fictives 240.0.0.0/4 ↔ joueurs, envoi par la connexion
+  TunnelClient.java        → (CLIENT) envoi/réception, serveur en tcp ou non
+  SocketClientTunnel.java  → (CLIENT) socket donné à Simple Voice Chat en mode « tcp »
+  CommandeVocal.java       → /vocal, /vocal udp, /vocal tcp (op 4, tout le serveur)
 
 location/                        ← Location d'objets — voir « Architecture Location »
   LocationManager.java     → Singleton locations.json : offres, contrats, retours, étiquette
@@ -990,7 +1076,7 @@ network/
                              Actions : ACTION_BUY(0) / ACTION_SELL(1) / ACTION_CLAIM_PARCHEMIN(2)
                                        / ACTION_SELL_ALL(3)
 
-client/                    ← @Environment(CLIENT) uniquement
+client/                    ← côté client uniquement (chargé si `FMLEnvironment.dist.isClient()`)
   NumberInput.java         → **Champ numérique partagé** — prix, quantités, montants.
                              Saisie clavier (pavé numérique compris) + boutons **Min / Max**.
                              **1.4.2** : les paliers ±1/±32/±64 ont été retirés (inutiles dès
@@ -1366,9 +1452,9 @@ Avant la 2.2.0 chaque widget avait ses champs dans `ClientConfig` (`coordsX`,
 
 ## Système noms RP — décisions techniques
 
-- **Chat signé** : `GameProfile.getName()` ne peut pas être changé → seule solution = `ALLOW_CHAT_MESSAGE` cancel + rebroadcast system message
-- **Tab list** : `ServerPlayerEntityMixin.getPlayerListName()` lit le cache `nomsRP` côté serveur
-  → `PlayerListS2CPacket(UPDATE_DISPLAY_NAME)` broadcast immédiat après fetchNomRP pour que tous les clients voient le nom RP
+- **Chat signé** : `GameProfile.getName()` ne peut pas être changé → seule solution = annuler le `ServerChatEvent` + rebroadcast en message système
+- **Tab list** : équipe de scoreboard créée après `fetchNomRP` (préfixe/suffixe), plus
+  `ServerPlayerEntityMixin` sur `getTabListDisplayName` qui lit le cache `nomsRP` côté serveur
 - `URLEncoder.encode(secret, UTF_8)` dans les query params GET — les chars spéciaux (`=`, `+`, etc.) cassent `URI.create()` sinon
 
 ## ⚠ Textes : jamais de gras ni d'ombre (demandé plusieurs fois par Sacha)
