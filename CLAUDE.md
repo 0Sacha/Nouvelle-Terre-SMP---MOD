@@ -159,7 +159,7 @@ joueurs — en premier lieu la mémoire laissée par défaut dans le lanceur.
 - Format : `x.y.z` semver (dans `gradle.properties` → `mod_version`) — le suffixe `-beta` a été abandonné en 1.0.0
 - **Incrémenter la version avant chaque rebuild/push.**
 - Version actuelle : `2.4.0` (tunnel vocal — voir « Tunnel vocal », **non publiée, en test**)
-  - 2.4.0 : tunnel vocal, `/vocal udp|tcp` réservé aux admins (udp par défaut)
+  - 2.4.0 : tunnel vocal, `/vocal udp|tcp` réservé aux admins (tcp par défaut)
   - 2.3.1 : plus aucun texte gras ni ombré dans les écrans (`client/Texte`), infobulles du « Tout vendre »
   - 2.3.0 : « Tout vendre » au Shop Serveur, module de vente pour sacs à dos
   - 2.2.3 : Parchemin refait sur le modèle du Guide (liste + volet de détail, icônes d'objets)
@@ -591,8 +591,10 @@ connexion du jeu (port 25565, TCP).
 - **C'est le serveur qui choisit, pour tout le monde** (décision de Sacha) : sans port du
   vocal ouvert, personne ne peut parler en UDP, un choix par joueur n'a donc pas de sens.
   - `/vocal` (op 4, comme `/nt-maintenance`) : mode en cours, et celui du prochain démarrage.
-  - `/vocal udp` : port du vocal, à ouvrir sur la box. **Mode par défaut.**
-  - `/vocal tcp` : par la connexion du jeu, aucun port en plus.
+  - `/vocal tcp` : par la connexion du jeu, aucun port en plus. **Mode par défaut** (Sacha,
+    29/11 : « quelqu'un qui met l'addon dans son serveur, c'est pas pour qu'il soit désactivé »).
+    Sans `nouvelle-terre-vocal.json`, ou s'il est illisible, le serveur est en tcp.
+  - `/vocal udp` : port du vocal, à ouvrir sur la box.
   - Gardé dans `nouvelle-terre-vocal.json` à la racine du serveur (`ModeVocal`, écriture
     atomique), appliqué au **prochain redémarrage** : le canal du tunnel se déclare au
     chargement du mod, et chaque client doit de toute façon reconnecter son vocal.
@@ -605,6 +607,9 @@ connexion du jeu (port 25565, TCP).
   de Simple Voice Chat (`VoicechatSocketImpl`, instancié par réflexion — classe hors API), le mixte
   ne fait que fusionner deux files de lecture et aiguiller l'envoi. Repli sur `SocketUdp` si la
   classe change. Retour arrière : `/vocal udp` puis redémarrer.
+  ⚠ Conséquence du défaut tcp : **déployer la 2.4.0 sur le serveur de production met le tunnel en
+  route au démarrage suivant**, sans commande. Les clients 2.3.1 restent en UDP (le port de
+  MineStrator est ouvert) ; les clients 2.4.0 passent par la connexion du jeu.
 - **API utilisée** : `VoicechatServerStartingEvent.setSocketImplementation` et
   `ClientVoicechatInitializationEvent.setSocketImplementation` (API `voicechat-api` 2.6.20,
   `compileOnly`, dépôt `maven.maxhenkel.de`). `PluginVocal` est découvert par Simple Voice Chat

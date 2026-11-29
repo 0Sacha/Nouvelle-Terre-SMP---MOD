@@ -12,9 +12,10 @@ Serveur Minecraft + bot Discord sur la même machine (état du 29/11/2026)
   24454  UDP   Simple Voice Chat (voicechat-neoforge)
                Réglé dans config/voicechat/voicechat-server.properties (port=24454).
                Attention : UDP, pas TCP. Sans lui, le jeu marche mais pas le vocal.
-               SAUF depuis la 2.4.0 du mod : un admin tape /vocal tcp puis redémarre
-               le serveur, et la voix de tous passe par le port du jeu (25565).
-               Ce port-ci n'a alors plus besoin d'être ouvert.
+               SAUF depuis la 2.4.0 du mod : par défaut (mode tcp), la voix passe
+               par le port du jeu (25565) et ce port-ci n'a plus besoin d'être ouvert.
+               Il ne redevient nécessaire que si un admin tape /vocal udp.
+               Les joueurs doivent alors avoir la 2.4.0 ou plus pour le vocal.
 
 Ces deux ports doivent aussi être autorisés dans le pare-feu de la machine
 (Windows : règle entrante pour chacun, avec le bon protocole).

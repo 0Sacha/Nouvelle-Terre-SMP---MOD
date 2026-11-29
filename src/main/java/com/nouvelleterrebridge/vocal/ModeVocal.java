@@ -18,6 +18,9 @@ import java.nio.file.Path;
  * <p>Lu une seule fois au lancement : le canal du tunnel se déclare au chargement du
  * mod, impossible à ajouter en cours de partie. Un changement est donc enregistré pour
  * le <b>prochain démarrage</b> — {@link #actif()} reste celui du lancement en cours.
+ *
+ * <p><b>tcp par défaut</b> (décision de Sacha, 29/11) : installer le tunnel, c'est pour
+ * s'en servir. Sans fichier, ou avec un fichier illisible, le serveur est en tcp.
  */
 public final class ModeVocal {
 
@@ -31,11 +34,11 @@ public final class ModeVocal {
 
     /** Forme sérialisée : un objet, pour pouvoir l'enrichir sans casser le fichier. */
     private static class Etat {
-        String mode = UDP;
+        String mode = TCP;
     }
 
-    private static String actif = UDP;
-    private static String prochain = UDP;
+    private static String actif = TCP;
+    private static String prochain = TCP;
 
     private static Path chemin() {
         return FMLPaths.GAMEDIR.get().resolve(NOM_FICHIER);
@@ -48,7 +51,7 @@ public final class ModeVocal {
                 Etat lu = GSON.fromJson(r, Etat.class);
                 if (lu != null) prochain = normaliser(lu.mode);
             } catch (Exception e) {
-                NouvelleTerreBridge.LOGGER.error("[Vocal] Lecture de {} impossible, mode udp : {}", NOM_FICHIER, e.getMessage());
+                NouvelleTerreBridge.LOGGER.error("[Vocal] Lecture de {} impossible, mode tcp par défaut : {}", NOM_FICHIER, e.getMessage());
             }
         }
         actif = prochain;
@@ -77,6 +80,6 @@ public final class ModeVocal {
     public static boolean tunnelActif() { return TCP.equals(actif); }
 
     private static String normaliser(String mode) {
-        return TCP.equals(mode) ? TCP : UDP;
+        return UDP.equals(mode) ? UDP : TCP;
     }
 }

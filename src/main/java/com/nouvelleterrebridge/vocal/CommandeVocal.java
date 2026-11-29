@@ -10,8 +10,8 @@ import net.minecraft.network.chat.Component;
  * pour <b>tout le serveur</b> par où passe la voix de Simple Voice Chat.
  * <ul>
  *   <li>{@code /vocal} : mode en cours et mode du prochain démarrage ;</li>
- *   <li>{@code /vocal udp} : port du vocal (24454 UDP), à ouvrir sur la box ;</li>
- *   <li>{@code /vocal tcp} : par la connexion du jeu, aucun port en plus à ouvrir.</li>
+ *   <li>{@code /vocal tcp} : par la connexion du jeu, aucun port en plus à ouvrir (défaut) ;</li>
+ *   <li>{@code /vocal udp} : port du vocal (24454 UDP), à ouvrir sur la box.</li>
  * </ul>
  * S'applique au prochain redémarrage du serveur (voir {@link ModeVocal}).
  */
