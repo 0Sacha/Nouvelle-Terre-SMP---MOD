@@ -16,6 +16,25 @@ et rien d'autre.
 > de Nouvelle Terre Bridge** : il n'y sera pas fusionné. Le code a été écrit en ce sens
 > (voir « Indépendance du code » plus bas).
 
+## Le but : tout en TCP, aucun port UDP à ouvrir
+
+Sans cet addon, Simple Voice Chat a besoin de son propre port, **24454 en UDP**, ouvert sur la
+box en plus du port du jeu. Avec l'addon en mode `tcp`, **tout passe par le port du jeu
+(25565, TCP)** : le jeu comme la voix. **Le port UDP n'a pas à être ouvert.**
+
+C'est le fonctionnement prévu pour le serveur Nouvelle Terre :
+
+- **À terme, le serveur sera uniquement en `tcp`.** Le port UDP 24454 ne sera pas ouvert.
+- **Pendant les tests**, le serveur est encore hébergé chez MineStrator, où le port UDP est
+  ouvert : c'est ce qui permet de comparer les deux modes et de revenir en arrière.
+- **Le choix `udp` / `tcp` existe pour l'addon public.** Le but est de le publier pour tous
+  les serveurs Simple Voice Chat, et chaque serveur doit pouvoir choisir. Le mode par
+  défaut y est `udp`, pour qu'installer l'addon ne change rien tant que l'admin ne l'a pas
+  décidé.
+- **Sur notre serveur, il n'y aura pas à choisir.** La commande restera disponible, mais
+  `/vocal udp` y couperait le vocal : le port UDP n'étant pas ouvert, plus aucun joueur ne
+  pourrait se connecter au vocal après le redémarrage (le jeu, lui, continuerait).
+
 ## Ce qu'il fait, ce qu'il ne fait pas
 
 | Il fait | Il ne fait pas |
@@ -32,14 +51,15 @@ et rien d'autre.
    exactement comme s'il n'était pas là.
 2. **Le mode**, choisi par un admin pour **tout le serveur**, appliqué au **prochain
    redémarrage** :
-   - `/vocal udp` — **mode par défaut**, celui de Simple Voice Chat sans addon. Le tunnel ne
-     se branche pas du tout sur Simple Voice Chat.
    - `/vocal tcp` — la voix passe par la connexion du jeu. Le port 24454 n'a plus besoin
-     d'être ouvert.
+     d'être ouvert. **C'est le mode du serveur Nouvelle Terre.**
+   - `/vocal udp` — le fonctionnement de Simple Voice Chat sans addon (le tunnel ne se
+     branche pas du tout). **Mode par défaut à l'installation**, et nécessite le port 24454
+     ouvert.
    - `/vocal` seul affiche le mode en cours.
 
-Le mode ne passe **jamais tout seul** en `tcp`. Les joueurs n'ont rien à régler : leur jeu
-suit le mode du serveur.
+Le mode ne passe **jamais tout seul** en `tcp` : c'est un admin qui le choisit, une fois. Les
+joueurs n'ont rien à régler : leur jeu suit le mode du serveur.
 
 ## Comment ça marche
 
@@ -108,8 +128,8 @@ ne déclare même pas le canal du tunnel, ces paquets ne peuvent donc pas l'atte
   point de fragilité.
 - **Qualité en TCP** : un paquet perdu retarde la voix (et le jeu) du joueur concerné le
   temps de le renvoyer. Sur une connexion correcte, ça ne se remarque pas ; sur une
-  connexion mauvaise, la voix peut hacher. C'est la raison pour laquelle `udp` reste le
-  mode par défaut.
+  connexion mauvaise, la voix peut hacher. C'est le prix à payer pour ne pas ouvrir de port
+  UDP ; les tests diront si c'est sensible en pratique.
 - **Ce code a été écrit avec une IA** (Claude) et relu pour la sécurité, mais pas encore par
   une autre personne. Toute relecture est la bienvenue : voir ci-dessous.
 

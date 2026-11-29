@@ -599,6 +599,11 @@ connexion du jeu (port 25565, TCP).
     Quand le tunnel deviendra un addon séparé, l'option ira dans sa propre config.
   - le **mode** : `udp` par défaut, comme Simple Voice Chat sans addon. Il ne passe **jamais
     tout seul** en tcp : c'est un admin qui tape `/vocal tcp`.
+- **Le but, pour Nouvelle Terre : tout en TCP** (Sacha, 29/11). À terme le serveur sera
+  **uniquement en `/vocal tcp`** et le port UDP 24454 ne sera pas ouvert ; `/vocal udp` y
+  couperait alors le vocal de tous. Le choix udp/tcp (et le défaut udp) n'existe que pour
+  l'**addon public**, que Sacha veut publier pour tous les serveurs Simple Voice Chat. Les
+  tests actuels se font chez MineStrator, où le port UDP est encore ouvert.
 - **C'est le serveur qui choisit le mode, pour tout le monde** (décision de Sacha) : sans port du
   vocal ouvert, personne ne peut parler en UDP, un choix par joueur n'a donc pas de sens.
   - `/vocal` (op 4, comme `/nt-maintenance`) : mode en cours, et celui du prochain démarrage.
