@@ -59,6 +59,12 @@ Une phrase qui dit ce que c'est et où ça se trouve.
   ajouter » du message d'installation. Rien à écrire pour Nouvelle Terre Bridge lui-même :
   la marche à suivre et le lien de téléchargement sont générés tout seuls.
 
+- **`<!-- retirer: Nom | pourquoi -->`** : un par mod que les joueurs doivent **supprimer**
+  (remplacé, devenu inutile, incompatible). Le bot en fait l'encadré « Mods à supprimer », placé
+  avant « Mods à ajouter » dans le message d'installation.
+- **Liens des mods à ajouter** : toujours vers la **version exacte** installée sur le serveur
+  (Modrinth `…/version/<id>`, CurseForge `…/files/<id>`), jamais la page générale du mod.
+
 ## Ce qui n'y va pas
 
 La marche à suivre pour installer la mise à jour. Elle est publiée à part
