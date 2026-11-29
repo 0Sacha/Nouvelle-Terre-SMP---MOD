@@ -1,6 +1,5 @@
 package com.nouvelleterrebridge.vocal;
 
-import com.nouvelleterrebridge.client.ClientConfig;
 import com.nouvelleterrebridge.network.NtPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -10,17 +9,12 @@ import java.util.function.Consumer;
 
 /**
  * Côté client du tunnel. Classe cliente : n'est chargée que sur le client (le serveur
- * dédié n'exécute jamais le récepteur client du canal).
- *
- * <p>Aucun type de Simple Voice Chat ici, pour que {@code /vocal} fonctionne même si
- * l'API change : seul {@link SocketClientTunnel} la cite.
+ * dédié n'exécute jamais le récepteur client du canal). Le joueur ne choisit rien :
+ * son jeu suit le mode du serveur.
  */
-public final class TunnelClient {
+final class TunnelClient {
 
     private TunnelClient() {}
-
-    public static final String MODE_UDP = "udp";
-    public static final String MODE_TCP = "tcp";
 
     private static volatile Consumer<byte[]> recepteur;
 
@@ -43,25 +37,15 @@ public final class TunnelClient {
         connexion.send(new ServerboundCustomPayloadPacket(new NtPayload(VocalIntegration.VOCAL, donnees)));
     }
 
-    public static String mode() {
-        return MODE_TCP.equals(ClientConfig.get().modeVocal) ? MODE_TCP : MODE_UDP;
-    }
-
-    public static void choisir(String mode) {
-        ClientConfig config = ClientConfig.get();
-        config.modeVocal = MODE_TCP.equals(mode) ? MODE_TCP : MODE_UDP;
-        config.save();
-    }
-
     /**
-     * Le serveur actuel propose-t-il le tunnel ? Un serveur dédié ne déclare le canal
-     * que si son option {@code tunnelVocal} est activée. En solo, le serveur intégré
-     * déclare toujours le canal : c'est donc l'option elle-même qui fait foi.
+     * Le serveur rejoint est-il en mode tcp ? Un serveur dédié ne déclare le canal
+     * qu'en tcp. En solo, le serveur intégré le déclare toujours : c'est donc le mode
+     * enregistré dans le dossier du jeu qui fait foi.
      */
-    public static boolean disponible() {
+    static boolean serveurEnTcp() {
         Minecraft mc = Minecraft.getInstance();
         ClientPacketListener connexion = mc.getConnection();
         if (connexion == null || !connexion.hasChannel(VocalIntegration.VOCAL)) return false;
-        return !mc.hasSingleplayerServer() || VocalIntegration.tunnelActiveSurCeServeur();
+        return !mc.hasSingleplayerServer() || ModeVocal.tunnelActif();
     }
 }

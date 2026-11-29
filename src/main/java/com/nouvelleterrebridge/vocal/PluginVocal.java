@@ -27,9 +27,9 @@ public class PluginVocal implements VoicechatPlugin {
             registration.registerEvent(ClientVoicechatInitializationEvent.class, PluginVocalClient::initialiser);
     }
 
-    /** Sans l'option {@code tunnelVocal}, on ne touche à rien : Simple Voice Chat garde son propre socket. */
+    /** En mode udp, on ne touche à rien : Simple Voice Chat garde son propre socket. */
     private void serveurDemarre(VoicechatServerStartingEvent event) {
-        if (!VocalIntegration.tunnelActiveSurCeServeur()) return;
+        if (!ModeVocal.tunnelActif()) return;
         if (event.getSocketImplementation() != null) {
             NouvelleTerreBridge.LOGGER.warn("[Vocal] Un autre addon remplace déjà le transport de Simple Voice Chat : tunnel vocal non activé.");
             return;

@@ -91,9 +91,6 @@ public class NouvelleTerreBridgeClient {
         NeoForge.EVENT_BUS.addListener(GameEvents::onLoggingIn);
         NeoForge.EVENT_BUS.addListener(GameEvents::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(GameEvents::onClientTick);
-        // /vocal udp|minecraft : choix du transport du vocal (tunnel, package `vocal`)
-        if (com.nouvelleterrebridge.vocal.VocalIntegration.voicechatPresent())
-            NeoForge.EVENT_BUS.addListener(com.nouvelleterrebridge.vocal.CommandeVocal::enregistrer);
     }
 
     private static void onClientSetup(FMLClientSetupEvent event) {

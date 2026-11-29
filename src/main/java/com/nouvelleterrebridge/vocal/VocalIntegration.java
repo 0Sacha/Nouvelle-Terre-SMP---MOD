@@ -8,14 +8,16 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.DirectionalPayloadHandler;
 import net.neoforged.neoforge.network.registration.HandlerThread;
 
 /**
- * Tunnel vocal : fait passer la voix de Simple Voice Chat par la connexion du jeu
- * plutôt que par son port UDP, pour les joueurs qui le choisissent ({@code /vocal}).
+ * Tunnel vocal : fait passer la voix de Simple Voice Chat par la connexion du jeu au
+ * lieu de son port UDP. Un admin choisit le mode pour tout le serveur
+ * ({@code /vocal udp|tcp}, {@link ModeVocal}) ; le jeu des joueurs suit tout seul.
  *
  * <p>Porte d'entrée du package, sur le modèle de {@code sac.SacIntegration} : cette
  * classe ne cite aucun type de Simple Voice Chat, le reste du mod peut l'appeler sans
@@ -37,32 +39,33 @@ public final class VocalIntegration {
         return ModList.get().isLoaded("voicechat");
     }
 
-    /** Option serveur {@code tunnelVocal} de {@code config/nouvelle-terre-bridge.json}. */
-    public static boolean tunnelActiveSurCeServeur() {
-        return NouvelleTerreBridge.config != null && NouvelleTerreBridge.config.isTunnelVocal();
-    }
-
     /** Appelé depuis le constructeur du mod. */
     public static void init(net.neoforged.bus.api.IEventBus modEventBus) {
         if (!voicechatPresent()) return;
+        ModeVocal.charger();
         modEventBus.addListener(VocalIntegration::enregistrerCanal);
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> CommandeVocal.enregistrer(e.getDispatcher()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer joueur) TunnelServeur.oublier(joueur.getUUID());
         });
     }
 
     /**
-     * Sur un serveur dédié, le canal n'existe que si le tunnel est activé : c'est ainsi
-     * que le client sait s'il peut s'en servir ({@code hasChannel}). Côté client il est
-     * toujours déclaré — il sert aussi au serveur intégré d'une partie solo.
+     * Sur un serveur dédié, le canal n'existe qu'en mode tcp : c'est ainsi que le client
+     * sait qu'il doit s'en servir ({@code hasChannel}). Côté client il est toujours
+     * déclaré, pour pouvoir rejoindre un serveur en tcp ; en solo, c'est le mode du
+     * monde local qui fait foi (voir {@link TunnelClient#serveurEnTcp}).
      *
      * <p>Traité sur le fil réseau ({@link HandlerThread#NETWORK}) : sur le fil
      * principal, chaque paquet de voix attendrait le tick suivant (jusqu'à 50 ms).
      */
     private static void enregistrerCanal(RegisterPayloadHandlersEvent event) {
-        if (FMLEnvironment.dist.isDedicatedServer() && !tunnelActiveSurCeServeur()) {
-            NouvelleTerreBridge.LOGGER.info("[Vocal] Tunnel vocal désactivé (tunnelVocal=false) : Simple Voice Chat reste en UDP.");
-            return;
+        if (FMLEnvironment.dist.isDedicatedServer()) {
+            if (!ModeVocal.tunnelActif()) {
+                NouvelleTerreBridge.LOGGER.info("[Vocal] Mode udp : Simple Voice Chat garde son port UDP.");
+                return;
+            }
+            NouvelleTerreBridge.LOGGER.info("[Vocal] Mode tcp : la voix passe par la connexion du jeu.");
         }
         event.registrar("1").optional().executesOn(HandlerThread.NETWORK).playBidirectional(
             VOCAL,
