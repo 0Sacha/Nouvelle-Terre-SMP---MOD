@@ -47,10 +47,25 @@ Branches : `neoforge-natif-1.21.1` est la **branche de travail** — tout s'y co
 - Bot : `https://github.com/0Sacha/Nouvelle-Terre-SMP---Discord-BOT.git`
 
 ## Infrastructure
-- Serveur Minecraft : Minestrator — IP `91.197.6.86`, port `24314`
+- Serveur Minecraft : MineStrator — IP `91.197.6.86`, port `24314`
 - RCON port : `40539` (pas le 25575 par défaut)
-- Bot Discord : Railway (Node.js), user `Nouvelle Terre#9576`
+- Bot Discord : Railway (Node.js), user `Nouvelle Terre#9576` — détail dans le `CLAUDE.md` du bot
 - Guild ID : `1508123190797406432`
+
+⚠ **Passage en hébergement local prévu** (annoncé par Sacha le 29/11) : le serveur quittera
+MineStrator, peut-être avec le bot (Railway). Ce qui en dépend ici :
+- le déploiement automatique (`.github/workflows/build.yml`) envoie le JAR par SFTP chez
+  MineStrator : il sera à remplacer (copie manuelle ou autre cible) ;
+- « Mettre en ligne », étape 5 (redémarrage depuis le panel MineStrator) ;
+- `config/nouvelle-terre-bridge.json` du serveur : `botUrl` passe à `http://localhost:3001`
+  si le bot tourne sur la même machine ;
+- le rappel d'expiration MineStrator du bot (`/renouvellement`) a déjà été retiré.
+
+### Ce que le mod attend du bot
+Routes appelées par `http/EventDispatcher` : `POST /event`, `GET /joueur/{uuid}`,
+`GET /personnages`, `GET /personnages/{pseudo}` (secret en paramètre). Les événements envoyés
+sont listés dans « Événements bot Discord ». Le bot ignore tout autre type : un nouvel
+événement demande une modification des deux dépôts.
 
 ## Instance de test locale (portage NeoForge)
 
@@ -113,7 +128,7 @@ redémarrage reste manuel). Ne jamais y envoyer un build non testé en local.
 3. Pull request vers `main` (`gh pr create --base main`).
 4. **C'est Sacha qui fusionne la PR** : la fusion déclenche le déploiement, et le mode de
    permission de Claude Code la refuse. Ne pas chercher à la contourner.
-5. Redémarrer le serveur depuis le panel MineStrator.
+5. Redémarrer le serveur depuis le panel MineStrator (tant que le serveur y est hébergé).
 6. Sur Discord, Sacha lance les deux commandes du bot (propriétaire uniquement) :
    - `/changelog publier` → les nouveautés, dans le salon changelog ;
    - `/changelog installation` → uniquement la marche à suivre (remplacer le JAR, mods à
@@ -283,8 +298,8 @@ de données et le bot — à ne faire que sur décision explicite.
 - Source de vérité : `shards.json` sur le serveur (`LocalEconomy.java`)
 - Toutes les opérations sont instantanées (pas d'HTTP pour le gameplay)
 - Après chaque op, événement async vers le bot pour sync DB Discord
-- `ECONOMY_SALARY` = notification only côté bot (ne pas appeler `db.addShards`, déjà fait via `ECONOMY_REWARD`)
-- `PLAYER_JOIN` inclut `balance` → bot fait `UPDATE joueurs SET shards=? WHERE uuid=?` pour resync au login
+- `PLAYER_JOIN` inclut `balance` → le bot réécrit le solde du joueur (recherche par UUID,
+  avec ou sans tirets) pour resync au login
 - **Coupures (1.4.0, `ShardDenominations`)** : 6 items de monnaie — 1, 5, 10, 20, 50, 100 ◆.
   Uniquement du rangement : retirer 5 000 ◆ en pièces de 1 remplissait 78 piles d'inventaire.
   Une coupure de 100 vaut exactement cent pièces de 1, il n'y a **aucune** logique de change
@@ -352,13 +367,13 @@ de données et le bot — à ne faire que sur décision explicite.
 ### Anti-exploit de production (1.4.0)
 La production n'est censée compter que la matière qui **entre** réellement dans le monde.
 Deux boucles la contournaient, toutes deux fermées :
-- **Poser/casser** (`PlacedBlockTracker` + `BlockItemMixin`) : poser puis recasser le même bloc
+- **Poser/casser** (`PlacedBlockTracker`, marqué par `BlockEvent.EntityPlaceEvent` dans `NouvelleTerreBridge`) : poser puis recasser le même bloc
   512 fois débloquait l'item aussi sûrement que d'en produire 512. Tout bloc posé par un joueur
   est marqué ; le casser consomme la marque et **ne compte pas**.
   Table bornée à 200 000 positions en éviction LRU, non persistée : la marque est posée à la pose,
   donc toujours plus récente que la casse qu'elle annule. Un redémarrage entre les deux fait
   repasser le bloc pour naturel — marginal, et non exploitable sans redémarrer le serveur.
-- **Compacter/décompacter** (`CraftingResultSlotMixin`) : 9 diamants → 1 bloc → 9 diamants
+- **Compacter/décompacter** (`PlayerEvent.ItemCraftedEvent` dans `NouvelleTerreBridge`) : 9 diamants → 1 bloc → 9 diamants
   créditait les deux compteurs à chaque tour. Le décompactage retire maintenant 1 du compteur
   du bloc et ne crédite rien → cycle neutre. Le compactage reste compté.
 ⚠ Ne pas « corriger » le compactage en le décomptant : fabriquer réellement des blocs est la
@@ -641,22 +656,16 @@ Discord vers « Capture d'écran.png » en contient (apostrophe, accents, espace
 La méthode renvoie le **motif** du refus, pas un booléen : le joueur doit savoir ce qui coince.
 
 ⚠ `RemoteImage` **réduit** les images trop grandes au lieu de les refuser. Une photo de
-téléphone fait couramment 2160×2880 : l ancien garde-fou (rejet au-delà de 2048 px) écartait
-donc le cas d usage le plus courant, sans rien dire. `resizeSubRectTo` la ramène à 512 px sur
+téléphone fait couramment 2160×2880 : l'ancien garde-fou (rejet au-delà de 2048 px) écartait
+donc le cas d'usage le plus courant, sans rien dire. `resizeSubRectTo` la ramène à 512 px sur
 le plus grand côté — une texture 2160×2880 en RGBA pèserait ~25 Mo par annonce.
-L affichage conserve les proportions : une photo portrait étirée dans un cadre paysage
+L'affichage conserve les proportions : une photo portrait étirée dans un cadre paysage
 devient méconnaissable.
 
 ⚠ `RemoteImage` envoie un **User-Agent de navigateur**. Le CDN de Discord répond `403` à un
 agent inconnu : avec l'ancien `User-Agent: NouvelleTerreBridge`, *toutes* les images
 échouaient silencieusement, y compris celles dont l'URL était parfaitement valide. Le code
 HTTP est désormais journalisé en cas de refus.
-Le `.webp` passe la validation mais ne s'affichera pas : le décodeur d'images du jeu (STB)
-ne le gère pas.
-⚠ Ne pas l'ouvrir à une URL libre : une annonce est vue par tous, donc chaque client
-téléchargerait l'URL — une annonce piégée récolterait l'IP de tous les curieux.
-La comparaison d'hôte accepte l'égalité ou un vrai sous-domaine (`.` + hôte), sinon
-`cdn.discordapp.com.pirate.fr` passerait pour Discord.
 Côté client, `RemoteImage` télécharge sur un pool de threads démon (jamais dans la boucle
 de rendu), plafonne à 2 Mo, et enregistre la texture via `client.execute` — le gestionnaire
 de textures n'accepte que le fil client. L'URL est **revalidée côté client** avant l'appel
@@ -765,7 +774,7 @@ entre joueurs.
 - **Tab list** : **scoreboard team** côté serveur — `"nt_" + uuid[0..8]`, prefix=`"§fNomRP §8(§7"`, suffix=`"§8)"`.
   Minecraft affiche nativement `NomRP (pseudo)`. Créée après `fetchNomRP`, supprimée à la déconnexion.
   `PlayerListEntry.displayName` reste null → Minecraft utilise le team prefix/suffix. ✓
-- **Chat** : `ServerMessageEvents.ALLOW_CHAT_MESSAGE` — annule le message signé, rebroadcast
+- **Chat** : `ServerChatEvent` (NeoForge) — annule le message signé, rebroadcast
   `§8<§fNomRP§8> §fcontenu` comme message système
 - **Registre** : `EventDispatcher.fetchPersonnages()` → `GET {base}/personnages?secret=...`
   → `[{ "nom_rp": "...", "pseudo_mc": "...", "en_ligne": bool/int/string }]`
@@ -816,7 +825,7 @@ ModConfig.java                 → Config serveur (config/nouvelle-terre-bridge.
 
 commands/
   EconomieCommand.java     → /economie bourse + admin give/take/check + constantes SEP_* + fmt()
-  HdvCommand.java          → /hdv : envoie HDV_OPEN au client via ServerPlayNetworking
+  HdvCommand.java          → /hdv : envoie HDV_OPEN au client (`NtNet.versClient`)
   BankCommand.java         → /bank : envoie BANK_OPEN au client
   LierCommand.java         → /discord — liaison compte Minecraft ↔ Discord
   ConflitCommand.java      → /conflit : envoie CONFLIT_OPEN (liste joueurs en ligne) → GUI client
@@ -913,8 +922,8 @@ item/
 events/
   PlayerEvents.java        → JOIN / LEAVE — dispatch bot, nom RP, chat RP, balance sync
                              - PLAYER_JOIN inclut balance (resync shards bot)
-                             - fetchNomRP → nomsRP cache + PlayerListS2CPacket UPDATE_DISPLAY_NAME
-                             - ALLOW_CHAT_MESSAGE → cancel signé + rebroadcast <NomRP> msg
+                             - fetchNomRP → nomsRP cache + équipe de scoreboard `nt_…` (préfixe = nom RP)
+                             - ServerChatEvent → annule le message signé + rebroadcast <NomRP> msg
                              - PLAYER_LEAVE → retire du cache + message départ RP
   ServerEvents.java        → SERVER_START / SERVER_STOP / MARKET_SYNC 3s après démarrage
 
@@ -995,7 +1004,7 @@ network/
                              Actions : ACTION_BUY(0) / ACTION_SELL(1) / ACTION_CLAIM_PARCHEMIN(2)
                                        / ACTION_SELL_ALL(3)
 
-client/                    ← @Environment(CLIENT) uniquement
+client/                    ← côté client uniquement (chargé si `FMLEnvironment.dist.isClient()`)
   NumberInput.java         → **Champ numérique partagé** — prix, quantités, montants.
                              Saisie clavier (pavé numérique compris) + boutons **Min / Max**.
                              **1.4.2** : les paliers ±1/±32/±64 ont été retirés (inutiles dès
@@ -1371,9 +1380,9 @@ Avant la 2.2.0 chaque widget avait ses champs dans `ClientConfig` (`coordsX`,
 
 ## Système noms RP — décisions techniques
 
-- **Chat signé** : `GameProfile.getName()` ne peut pas être changé → seule solution = `ALLOW_CHAT_MESSAGE` cancel + rebroadcast system message
-- **Tab list** : `ServerPlayerEntityMixin.getPlayerListName()` lit le cache `nomsRP` côté serveur
-  → `PlayerListS2CPacket(UPDATE_DISPLAY_NAME)` broadcast immédiat après fetchNomRP pour que tous les clients voient le nom RP
+- **Chat signé** : `GameProfile.getName()` ne peut pas être changé → seule solution = annuler le `ServerChatEvent` + rebroadcast en message système
+- **Tab list** : équipe de scoreboard créée après `fetchNomRP` (préfixe/suffixe), plus
+  `ServerPlayerEntityMixin` sur `getTabListDisplayName` qui lit le cache `nomsRP` côté serveur
 - `URLEncoder.encode(secret, UTF_8)` dans les query params GET — les chars spéciaux (`=`, `+`, etc.) cassent `URI.create()` sinon
 
 ## ⚠ Textes : jamais de gras ni d'ombre (demandé plusieurs fois par Sacha)
