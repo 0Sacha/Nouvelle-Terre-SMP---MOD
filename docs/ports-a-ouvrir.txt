@@ -1,0 +1,54 @@
+NOUVELLE TERRE - PORTS POUR L'HÉBERGEMENT LOCAL
+Serveur Minecraft + bot Discord sur la même machine (état du 29/11/2026)
+================================================================
+
+À REDIRIGER SUR LA BOX (vers l'IP locale de la machine)
+---------------------------------------------------------
+  25565  TCP   Minecraft (le jeu)
+               Port par défaut, réglé par server-port dans server.properties.
+               Chez MineStrator c'était 24314 : en local, 25565 évite aux joueurs
+               de taper un port dans l'adresse.
+
+  24454  UDP   Simple Voice Chat (voicechat-neoforge)
+               Réglé dans config/voicechat/voicechat-server.properties (port=24454).
+               Attention : UDP, pas TCP. Sans lui, le jeu marche mais pas le vocal.
+
+Ces deux ports doivent aussi être autorisés dans le pare-feu de la machine
+(Windows : règle entrante pour chacun, avec le bon protocole).
+
+
+À NE PAS OUVRIR (accès depuis la machine elle-même uniquement)
+---------------------------------------------------------------
+  25575  TCP   RCON
+               Le bot s'y connecte en localhost. Ouvert sur Internet, il donnerait
+               la console du serveur à qui devine le mot de passe.
+
+  3001   TCP   Bot Discord (HTTP)
+               Le mod l'appelle en localhost (botUrl=http://localhost:3001).
+
+  22     TCP   SSH / SFTP
+               Inutile : le mod sera récupéré depuis les releases GitHub,
+               plus d'envoi par SFTP comme chez MineStrator.
+
+
+RIEN À OUVRIR (connexions sortantes seulement)
+-----------------------------------------------
+  Discord     le bot se connecte lui-même à Discord
+  GitHub      lecture des changelogs et des releases du mod
+  Mojang      vérification des comptes joueurs (online-mode)
+
+
+MODS VÉRIFIÉS SANS PORT CÔTÉ SERVEUR
+------------------------------------
+  JourneyMap, WebDisplays, MCEF, Compass2Map : aucun port à ouvrir.
+  Pas de carte web (Dynmap, BlueMap, squaremap) dans le pack.
+  Si un jour on en ajoute une, son port (8123 pour Dynmap, 8100 pour BlueMap)
+  sera à ajouter ici.
+
+
+À VÉRIFIER LE JOUR DE LA BASCULE
+--------------------------------
+  - IP publique fixe ou dynamique ? Si elle change, prévoir un nom de domaine
+    dynamique (DuckDNS, No-IP...), sinon l'adresse du serveur changera pour les joueurs.
+  - Certaines box (fibre partagée, 4G/5G) n'ont pas d'IP publique à elles (CGNAT) :
+    aucune redirection n'est alors possible. Se vérifie dans l'interface de la box.
