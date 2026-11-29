@@ -108,8 +108,14 @@ bloqué le 21/11). Seule exception : le jar de Nouvelle Terre Bridge, à la dema
 GitHub Action crée une Release automatique à chaque push sur `main`.
 Le mod tourne sur le **client ET le serveur** — les joueurs doivent installer
 le JAR NeoForge côté client pour le GUI HDV/Bank/Registre.
-Le mod lui-même n'a besoin ni de Sinytra Connector ni de Forgified Fabric API. Le
-**pack** les garde pour les mods Fabric-only restants (`lavender`, `LockAndBlock`, `continuity`).
+Le mod lui-même n'a besoin ni de Sinytra Connector ni de Forgified Fabric API.
+**Le pack n'a plus aucun mod Fabric** (29/11) : Lock & Block (remplacé par SecurityCraft, déjà
+présent), Lavender (n'était utilisé que par Lock & Block) et Continuity (remplacé par **Fusion**,
+textures connectées en natif NeoForge) sont retirés, et avec eux Sinytra Connector et Forgified
+Fabric API. ⚠ Continuity se présentait comme « neoforge » mais exigeait Connector : sous NeoForge,
+une dépendance sans `type` dans `neoforge.mods.toml` est **obligatoire par défaut**.
+Ne pas réintroduire de mod Fabric : Forgified Fabric API 2.3.6 exigeait NeoForge ≥ 21.1.262 et
+bloquait le lancement sur la 21.1.250 du serveur.
 MCEF est repassé en version NeoForge le 21/11 (`mcef-neoforge`) : les joueurs doivent supprimer
 l'ancien `mcef-fabric`.
 
@@ -213,6 +219,21 @@ Pièges à connaître avant de toucher au pack :
   vient d'un clone + `./gradlew build` de `main`.
 - **LittleTiles faisait planter le serveur** (21/11) : remplacé par **Chisels & Bits** (CurseForge
   uniquement, Scena est inclus dans son jar). CreativeCore n'était là que pour LittleTiles.
+- **Lot Create / Aeronautics du 29/11** (testé au démarrage dans l'instance de test) : Let It Walk
+  (CurseForge), Survival Physics Staff, Drive-by-Wire, Create Ballast, Create Connected, Dreams &
+  Desires, Copycats+, Propulsion Simulated, Aeroworks, Aeronautics Toolgun, Transmission Linkage,
+  Create Deep Seas + Lava Fix, Coasters Simulated, Coaster Seats, Stickywheels, Automated Logistics,
+  Aeronautics Structures ; Sable passé en 2.0.6 (exigé par Propulsion), Vista en 5.6.12.
+  ⚠ **Vista 5.6.12 refuse Vista Aeronautics Fix** (`vistafix`), désormais intégré : ne pas l'ajouter.
+  Vista affiche au lancement des avertissements Iris et Veil : **Iris Bonk** et **Veil Bonk**
+  (côté joueurs) les corrigent.
+- **WaterFrames 3.0.0-alpha.1 + watermedia 3.0.3 + watermedia-binaries 3.0.3** (29/11, choix de
+  Sacha) remplacent WaterFrames 2.1.x / watermedia 2.1.x. WaterFrames 3 fournit lui-même le module
+  `waterui` qu'il exige. WATERViSiON (watermedia 2.1) ne peut plus cohabiter.
+  ⚠ WaterFrames **2.1.x exige watermedia 2.1.x** : ne jamais mélanger les deux lignées.
+- L'instance de test est en **NeoForge 21.1.268** depuis le 29/11 (Curios 9.6.0 exige 21.1.265) ;
+  le serveur et l'instance de jeu restent en 21.1.250. Les mods du lot ci-dessus demandent au
+  plus 21.1.228.
 - **Simple Nicknames** remplace `FakenameFabric` sans reprendre ses données.
 - **Sculk Horde** : pas de build NeoForge 1.21.1. La branche `1.21.1` du dépôt officiel
   (`TeamPeril/Sculk-Horde`) est en développement — attendre leur release, ne pas forker.
