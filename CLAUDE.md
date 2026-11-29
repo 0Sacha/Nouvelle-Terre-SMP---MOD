@@ -53,7 +53,7 @@ Branches : `neoforge-natif-1.21.1` est la **branche de travail** — tout s'y co
 - Guild ID : `1508123190797406432`
 
 ⚠ **Passage en hébergement local prévu** (annoncé par Sacha le 29/11) : le serveur quittera
-MineStrator, peut-être avec le bot (Railway). Ce qui en dépend ici :
+MineStrator, et le bot tournera sur la même machine (Railway abandonné). Ce qui en dépend ici :
 - le déploiement automatique (`.github/workflows/build.yml`) envoie le JAR par SFTP chez
   MineStrator : il sera à remplacer (copie manuelle ou autre cible) ;
 - « Mettre en ligne », étape 5 (redémarrage depuis le panel MineStrator) ;
