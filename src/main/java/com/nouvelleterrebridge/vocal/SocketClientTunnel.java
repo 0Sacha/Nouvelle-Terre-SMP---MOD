@@ -19,7 +19,7 @@ import java.util.function.Consumer;
  */
 final class SocketClientTunnel implements ClientVoicechatSocket {
 
-    private static final int FILE_MAX = 4096;
+    private static final int FILE_MAX = 1024;
 
     private final BlockingQueue<RawUdpPacket> file = new LinkedBlockingQueue<>(FILE_MAX);
     private volatile SocketAddress adresse = new InetSocketAddress(InetAddress.getLoopbackAddress(), 0);

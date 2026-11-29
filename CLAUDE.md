@@ -617,6 +617,16 @@ connexion du jeu (port 25565, TCP).
   `ClientVoicechatInitializationEvent.setSocketImplementation` (API `voicechat-api` 2.6.20,
   `compileOnly`, dépôt `maven.maxhenkel.de`). `PluginVocal` est découvert par Simple Voice Chat
   via `@ForgeVoicechatPlugin`. Si un autre addon a déjà remplacé le transport, on n'y touche pas.
+- **Garde-fous contre un client modifié** (ajoutés après relecture sécurité, 29/11) :
+  paquet ≤ **4 096 octets** (`VocalIntegration.TAILLE_MAX`, = tampon UDP de Simple Voice Chat ;
+  le codec du canal saute un paquet trop gros sans le copier), **150 paquets/s par joueur**
+  (`TunnelServeur.PAQUETS_PAR_SECONDE`, surplus jeté), files bornées à 1 024 paquets. Sans eux,
+  un client pouvait faire allouer plusieurs Mo par paquet ou noyer la file commune (UDP compris).
+  ⚠ Ne pas les retirer, ne pas remonter la taille sans vérifier celle du tampon de Simple Voice Chat.
+- **Document pour les admins d'un serveur hôte** : `docs/tunnel-vocal.md` (ce que ça touche,
+  sécurité, limites, où lire le code). Rédigé pour un ami de Sacha qui héberge le serveur et
+  ne fait pas confiance au code écrit par IA : le tenir à jour à chaque changement du tunnel,
+  en restant honnête sur les limites.
 - **Adresses fictives** (`TunnelServeur`) : Simple Voice Chat reconnaît un client à l'adresse de
   ses paquets et lui répond là. Un joueur en tunnel reçoit une adresse de la plage réservée
   240.0.0.0/4 ; l'aiguillage se fait **par la plage** et non par la table, pour qu'un paquet

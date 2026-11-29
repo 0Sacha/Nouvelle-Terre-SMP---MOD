@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit;
 final class SocketServeurMixte implements VoicechatSocket {
 
     /** Au-delà, les paquets les plus récents sont jetés : de la voix en retard ne sert à rien. */
-    private static final int FILE_MAX = 4096;
+    private static final int FILE_MAX = 1024;
 
     private final VoicechatSocket udp;
     private final BlockingQueue<RawUdpPacket> file = new LinkedBlockingQueue<>(FILE_MAX);
