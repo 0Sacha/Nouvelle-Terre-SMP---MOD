@@ -39,9 +39,23 @@ public final class VocalIntegration {
         return ModList.get().isLoaded("voicechat");
     }
 
-    /** Appelé depuis le constructeur du mod. */
+    private static boolean actif = false;
+
+    /**
+     * L'addon est-il en service ? Simple Voice Chat présent et option {@code tunnelVocal}
+     * (activée par défaut). Faux : ni commande, ni canal, ni socket — Simple Voice Chat
+     * fonctionne exactement comme sans le mod.
+     */
+    public static boolean estActif() { return actif; }
+
+    /** Appelé depuis le constructeur du mod, après le chargement de la config. */
     public static void init(net.neoforged.bus.api.IEventBus modEventBus) {
         if (!voicechatPresent()) return;
+        if (NouvelleTerreBridge.config != null && !NouvelleTerreBridge.config.isTunnelVocal()) {
+            NouvelleTerreBridge.LOGGER.info("[Vocal] Tunnel vocal désactivé (tunnelVocal=false) : /vocal indisponible.");
+            return;
+        }
+        actif = true;
         ModeVocal.charger();
         modEventBus.addListener(VocalIntegration::enregistrerCanal);
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> CommandeVocal.enregistrer(e.getDispatcher()));

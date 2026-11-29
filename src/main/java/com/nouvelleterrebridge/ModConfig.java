@@ -26,6 +26,12 @@ public class ModConfig {
     // Délai en secondes avant de vider la file d'attente (si le bot revient en ligne)
     private int delaiVideFileAttente = 30;
 
+    // Tunnel vocal (package `vocal`) : rend disponible /vocal udp|tcp. Activé par défaut —
+    // le mode, lui, reste udp (comportement de Simple Voice Chat) tant qu'un admin ne
+    // tape pas /vocal tcp. À false, le mod ne se branche pas sur Simple Voice Chat.
+    // Absent d'un fichier existant = true. Lu au lancement uniquement.
+    private boolean tunnelVocal = true;
+
 
     public static ModConfig charger() {
         Path cheminConfig = FMLPaths.CONFIGDIR.get().resolve(NOM_FICHIER);
@@ -75,5 +81,6 @@ public class ModConfig {
     public boolean isActiverEvenementServeur() { return activerEvenementServeur; }
     public boolean isActiverEvenementJoueur() { return activerEvenementJoueur; }
     public int getDelaiVideFileAttente() { return delaiVideFileAttente; }
+    public boolean isTunnelVocal() { return tunnelVocal; }
 
 }
