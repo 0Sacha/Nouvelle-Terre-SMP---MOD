@@ -36,9 +36,25 @@ final class TunnelServeur {
 
     private static volatile Recepteur recepteur;
 
+    /**
+     * Débit maximal accepté d'un joueur, en paquets par seconde. Simple Voice Chat en
+     * envoie une cinquantaine quand on parle (une trame toutes les 20 ms), plus quelques
+     * paquets de contrôle : 150 laisse une large marge. Au-delà, le surplus est jeté —
+     * sans cette limite, un client modifié pourrait noyer la file commune et couper le
+     * vocal de tout le monde.
+     */
+    static final int PAQUETS_PAR_SECONDE = 150;
+
     private static final AtomicInteger COMPTEUR = new AtomicInteger();
     private static final Map<UUID, InetSocketAddress> ADRESSES = new ConcurrentHashMap<>();
     private static final Map<SocketAddress, ServerPlayer> JOUEURS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Debit> DEBITS = new ConcurrentHashMap<>();
+
+    /** Compteur sur une fenêtre d'une seconde. Un seul fil réseau par joueur : pas de course. */
+    private static final class Debit {
+        long debutFenetre;
+        int paquets;
+    }
 
     static void brancher(Recepteur r) { recepteur = r; }
 
@@ -46,12 +62,17 @@ final class TunnelServeur {
         recepteur = null;
         ADRESSES.clear();
         JOUEURS.clear();
+        DEBITS.clear();
     }
 
     /** Paquet de voix reçu d'un joueur, sur le fil réseau. */
     static void recevoir(ServerPlayer joueur, byte[] donnees) {
         Recepteur r = recepteur;
         if (r == null) return; // tunnel pas (ou plus) actif : le paquet est ignoré
+        // Taille : déjà filtrée par le codec du canal (VocalIntegration) ; un paquet trop
+        // gros y devient un tableau vide.
+        if (donnees.length == 0 || donnees.length > VocalIntegration.TAILLE_MAX) return;
+        if (!dansLeDebit(joueur.getUUID())) return;
         InetSocketAddress adresse = ADRESSES.computeIfAbsent(joueur.getUUID(), u -> nouvelleAdresse());
         // Mis à jour à chaque paquet : après une reconnexion, l'objet joueur a changé.
         JOUEURS.put(adresse, joueur);
@@ -83,6 +104,17 @@ final class TunnelServeur {
     static void oublier(UUID joueur) {
         InetSocketAddress adresse = ADRESSES.remove(joueur);
         if (adresse != null) JOUEURS.remove(adresse);
+        DEBITS.remove(joueur);
+    }
+
+    private static boolean dansLeDebit(UUID joueur) {
+        Debit d = DEBITS.computeIfAbsent(joueur, u -> new Debit());
+        long maintenant = System.currentTimeMillis();
+        if (maintenant - d.debutFenetre >= 1000) {
+            d.debutFenetre = maintenant;
+            d.paquets = 0;
+        }
+        return ++d.paquets <= PAQUETS_PAR_SECONDE;
     }
 
     private static InetSocketAddress nouvelleAdresse() {

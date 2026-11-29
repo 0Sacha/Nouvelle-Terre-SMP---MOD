@@ -158,8 +158,11 @@ joueurs — en premier lieu la mémoire laissée par défaut dans le lanceur.
 ## Convention de version
 - Format : `x.y.z` semver (dans `gradle.properties` → `mod_version`) — le suffixe `-beta` a été abandonné en 1.0.0
 - **Incrémenter la version avant chaque rebuild/push.**
-- Version actuelle : `2.4.0` (tunnel vocal — voir « Tunnel vocal », **non publiée, en test**)
-  - 2.4.0 : tunnel vocal, `/vocal udp|tcp` réservé aux admins (udp par défaut)
+- Version actuelle : `2.4.1` (tunnel vocal — voir « Tunnel vocal »)
+  - 2.4.1 : garde-fous du tunnel (taille des paquets, débit par joueur). ⚠ Ne pas passer un
+    serveur en `/vocal tcp` avec la 2.4.0 : elle n'a pas ces garde-fous.
+  - 2.4.0 : tunnel vocal, `/vocal udp|tcp` réservé aux admins (udp par défaut). Fusionnée et
+    déployée le 29/11 avant tout test en jeu.
   - 2.3.1 : plus aucun texte gras ni ombré dans les écrans (`client/Texte`), infobulles du « Tout vendre »
   - 2.3.0 : « Tout vendre » au Shop Serveur, module de vente pour sacs à dos
   - 2.2.3 : Parchemin refait sur le modèle du Guide (liste + volet de détail, icônes d'objets)
@@ -596,6 +599,11 @@ connexion du jeu (port 25565, TCP).
     Quand le tunnel deviendra un addon séparé, l'option ira dans sa propre config.
   - le **mode** : `udp` par défaut, comme Simple Voice Chat sans addon. Il ne passe **jamais
     tout seul** en tcp : c'est un admin qui tape `/vocal tcp`.
+- **Le but, pour Nouvelle Terre : tout en TCP** (Sacha, 29/11). À terme le serveur sera
+  **uniquement en `/vocal tcp`** et le port UDP 24454 ne sera pas ouvert ; `/vocal udp` y
+  couperait alors le vocal de tous. Le choix udp/tcp (et le défaut udp) n'existe que pour
+  l'**addon public**, que Sacha veut publier pour tous les serveurs Simple Voice Chat. Les
+  tests actuels se font chez MineStrator, où le port UDP est encore ouvert.
 - **C'est le serveur qui choisit le mode, pour tout le monde** (décision de Sacha) : sans port du
   vocal ouvert, personne ne peut parler en UDP, un choix par joueur n'a donc pas de sens.
   - `/vocal` (op 4, comme `/nt-maintenance`) : mode en cours, et celui du prochain démarrage.
@@ -617,6 +625,16 @@ connexion du jeu (port 25565, TCP).
   `ClientVoicechatInitializationEvent.setSocketImplementation` (API `voicechat-api` 2.6.20,
   `compileOnly`, dépôt `maven.maxhenkel.de`). `PluginVocal` est découvert par Simple Voice Chat
   via `@ForgeVoicechatPlugin`. Si un autre addon a déjà remplacé le transport, on n'y touche pas.
+- **Garde-fous contre un client modifié** (ajoutés après relecture sécurité, 29/11) :
+  paquet ≤ **4 096 octets** (`VocalIntegration.TAILLE_MAX`, = tampon UDP de Simple Voice Chat ;
+  le codec du canal saute un paquet trop gros sans le copier), **150 paquets/s par joueur**
+  (`TunnelServeur.PAQUETS_PAR_SECONDE`, surplus jeté), files bornées à 1 024 paquets. Sans eux,
+  un client pouvait faire allouer plusieurs Mo par paquet ou noyer la file commune (UDP compris).
+  ⚠ Ne pas les retirer, ne pas remonter la taille sans vérifier celle du tampon de Simple Voice Chat.
+- **Document pour les admins d'un serveur hôte** : `docs/tunnel-vocal.md` (ce que ça touche,
+  sécurité, limites, où lire le code). Rédigé pour un ami de Sacha qui héberge le serveur et
+  ne fait pas confiance au code écrit par IA : le tenir à jour à chaque changement du tunnel,
+  en restant honnête sur les limites.
 - **Adresses fictives** (`TunnelServeur`) : Simple Voice Chat reconnaît un client à l'adresse de
   ses paquets et lui répond là. Un joueur en tunnel reçoit une adresse de la plage réservée
   240.0.0.0/4 ; l'aiguillage se fait **par la plage** et non par la table, pour qu'un paquet

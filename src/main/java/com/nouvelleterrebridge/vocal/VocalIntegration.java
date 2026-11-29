@@ -2,6 +2,8 @@ package com.nouvelleterrebridge.vocal;
 
 import com.nouvelleterrebridge.NouvelleTerreBridge;
 import com.nouvelleterrebridge.network.NtPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,6 +36,33 @@ public final class VocalIntegration {
     /** Les paquets de voix, dans les deux sens. Octets bruts, tels que Simple Voice Chat les produit. */
     public static final CustomPacketPayload.Type<NtPayload> VOCAL = new CustomPacketPayload.Type<>(
         ResourceLocation.fromNamespaceAndPath(NouvelleTerreBridge.MOD_ID, "vocal"));
+
+    /**
+     * Taille maximale d'un paquet de voix : celle du tampon de lecture UDP de Simple Voice
+     * Chat. Un paquet légitime ne la dépasse jamais.
+     */
+    static final int TAILLE_MAX = 4096;
+
+    /**
+     * Comme {@code NtPayload.codec}, mais un paquet plus gros que {@link #TAILLE_MAX} est
+     * sauté sans être copié, et devient un tableau vide (ignoré à la réception). Sans ça,
+     * un client modifié pourrait faire allouer au serveur des paquets de plusieurs Mo.
+     */
+    private static StreamCodec<FriendlyByteBuf, NtPayload> codec() {
+        return StreamCodec.of(
+            (tampon, paquet) -> tampon.writeBytes(paquet.data()),
+            tampon -> {
+                int n = tampon.readableBytes();
+                if (n > TAILLE_MAX) {
+                    tampon.skipBytes(n);
+                    return new NtPayload(VOCAL, new byte[0]);
+                }
+                byte[] octets = new byte[n];
+                tampon.readBytes(octets);
+                return new NtPayload(VOCAL, octets);
+            }
+        );
+    }
 
     public static boolean voicechatPresent() {
         return ModList.get().isLoaded("voicechat");
@@ -83,7 +112,7 @@ public final class VocalIntegration {
         }
         event.registrar("1").optional().executesOn(HandlerThread.NETWORK).playBidirectional(
             VOCAL,
-            NtPayload.codec(VOCAL),
+            codec(),
             new DirectionalPayloadHandler<>(
                 (paquet, contexte) -> TunnelClient.recevoir(paquet.data()),
                 (paquet, contexte) -> {
