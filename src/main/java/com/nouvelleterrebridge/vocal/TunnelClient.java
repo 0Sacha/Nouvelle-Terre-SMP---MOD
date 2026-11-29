@@ -20,7 +20,7 @@ public final class TunnelClient {
     private TunnelClient() {}
 
     public static final String MODE_UDP = "udp";
-    public static final String MODE_MINECRAFT = "minecraft";
+    public static final String MODE_TCP = "tcp";
 
     private static volatile Consumer<byte[]> recepteur;
 
@@ -44,12 +44,12 @@ public final class TunnelClient {
     }
 
     public static String mode() {
-        return MODE_MINECRAFT.equals(ClientConfig.get().modeVocal) ? MODE_MINECRAFT : MODE_UDP;
+        return MODE_TCP.equals(ClientConfig.get().modeVocal) ? MODE_TCP : MODE_UDP;
     }
 
     public static void choisir(String mode) {
         ClientConfig config = ClientConfig.get();
-        config.modeVocal = MODE_MINECRAFT.equals(mode) ? MODE_MINECRAFT : MODE_UDP;
+        config.modeVocal = MODE_TCP.equals(mode) ? MODE_TCP : MODE_UDP;
         config.save();
     }
 

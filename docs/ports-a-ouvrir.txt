@@ -13,7 +13,7 @@ Serveur Minecraft + bot Discord sur la même machine (état du 29/11/2026)
                Réglé dans config/voicechat/voicechat-server.properties (port=24454).
                Attention : UDP, pas TCP. Sans lui, le jeu marche mais pas le vocal.
                Depuis la 2.4.0 du mod (si tunnelVocal est activé), un joueur peut aussi
-               taper /vocal minecraft : sa voix passe alors par le port du jeu.
+               taper /vocal tcp : sa voix passe alors par le port du jeu.
                Le port 24454 reste conseillé : meilleure qualité pour tous.
 
 Ces deux ports doivent aussi être autorisés dans le pare-feu de la machine

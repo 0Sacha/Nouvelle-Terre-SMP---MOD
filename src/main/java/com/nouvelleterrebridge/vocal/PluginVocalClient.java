@@ -13,14 +13,14 @@ final class PluginVocalClient {
     private PluginVocalClient() {}
 
     static void initialiser(ClientVoicechatInitializationEvent event) {
-        if (!TunnelClient.MODE_MINECRAFT.equals(TunnelClient.mode())) return;
+        if (!TunnelClient.MODE_TCP.equals(TunnelClient.mode())) return;
         if (!TunnelClient.disponible()) {
-            prevenir("§e[Vocal] §7Ce serveur ne propose pas le mode §fminecraft§7 : le vocal passe en §fUDP§7.");
+            prevenir("§e[Vocal] §7Ce serveur ne propose pas le mode §ftcp§7 : ton vocal passe par le port du vocal (§fudp§7).");
             return;
         }
         if (event.getSocketImplementation() != null) return; // un autre addon l'a déjà remplacé
         event.setSocketImplementation(new SocketClientTunnel());
-        prevenir("§a[Vocal] §7Vocal par la connexion du jeu (mode §fminecraft§7).");
+        prevenir("§a[Vocal] §7Mode §ftcp§7 : ta voix passe par la connexion du jeu. §f/vocal udp §7pour revenir au port du vocal.");
     }
 
     private static void prevenir(String texte) {

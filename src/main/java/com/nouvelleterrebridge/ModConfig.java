@@ -27,7 +27,7 @@ public class ModConfig {
     private int delaiVideFileAttente = 30;
 
     // Tunnel vocal (package `vocal`) : la voix de Simple Voice Chat peut passer par la
-    // connexion du jeu pour les joueurs qui choisissent /vocal minecraft. Désactivé par
+    // connexion du jeu pour les joueurs qui choisissent /vocal tcp. Désactivé par
     // défaut : activé, le transport de TOUTE la voix passe par le mod, UDP compris.
     // Absent d'un fichier existant = false (à ajouter à la main, puis redémarrer).
     private boolean tunnelVocal = false;

@@ -159,7 +159,7 @@ joueurs — en premier lieu la mémoire laissée par défaut dans le lanceur.
 - Format : `x.y.z` semver (dans `gradle.properties` → `mod_version`) — le suffixe `-beta` a été abandonné en 1.0.0
 - **Incrémenter la version avant chaque rebuild/push.**
 - Version actuelle : `2.4.0` (tunnel vocal — voir « Tunnel vocal », **non publiée, en test**)
-  - 2.4.0 : tunnel vocal, `/vocal udp|minecraft` (désactivé côté serveur par défaut)
+  - 2.4.0 : tunnel vocal, `/vocal udp|tcp` (désactivé côté serveur par défaut)
   - 2.3.1 : plus aucun texte gras ni ombré dans les écrans (`client/Texte`), infobulles du « Tout vendre »
   - 2.3.0 : « Tout vendre » au Shop Serveur, module de vente pour sacs à dos
   - 2.2.3 : Parchemin refait sur le modèle du Guide (liste + volet de détail, icônes d'objets)
@@ -589,7 +589,7 @@ Demande de Sacha (29/11), en vue de l'hébergement local : pouvoir faire passer 
 au choix de chaque joueur. L'UDP reste le défaut : en TCP, un paquet perdu retarde la voix
 **et le jeu** de ce joueur.
 
-- **Choix du joueur** : `/vocal` (état), `/vocal udp`, `/vocal minecraft`. Commande **cliente**
+- **Choix du joueur** : `/vocal` (état), `/vocal udp`, `/vocal tcp`. Commande **cliente**
   (`CommandeVocal`, `RegisterClientCommandsEvent`) : c'est le client qui choisit son transport.
   Gardé dans `nouvelle-terre-client.json` (`modeVocal`), appliqué à la **connexion suivante**
   (Simple Voice Chat choisit son transport en se connectant, l'API n'offre pas de reconnexion).
@@ -614,9 +614,22 @@ au choix de chaque joueur. L'UDP reste le défaut : en TCP, un paquet perdu reta
   (`HandlerThread.NETWORK`) : sur le fil principal, chaque paquet attendrait le tick suivant.
 - **Disponibilité** : un serveur dédié ne déclare le canal que si `tunnelVocal` est vrai ; le
   client le sait par `hasChannel`. En solo le canal existe toujours, c'est l'option qui fait foi.
-  Choisir `minecraft` sur un serveur qui ne le propose pas laisse le vocal en UDP, avec un message.
+  Choisir `tcp` sur un serveur qui ne le propose pas laisse le vocal en UDP, avec un message.
 - Joueurs de versions mélangées : un client 2.3.1 reste en UDP et entend les joueurs en tunnel
   (le mélange des voix se fait sur le serveur, quel que soit le transport de chacun).
+- **Noms des modes** : `udp` / `tcp`, choisis par Sacha (29/11) parmi « normal / secours » et
+  « direct / connexion-jeu ». Les messages expliquent chaque mode en clair (port du vocal,
+  connexion du jeu) : ne pas renommer les commandes sans le lui demander.
+- **Addon séparé, prévu à terme** (Sacha, 29/11) : le tunnel doit pouvoir sortir du mod pour
+  servir dans un autre modpack. D'où les règles du package, à garder :
+  - `vocal/` ne dépend du reste du mod que par `NtPayload` (codec d'octets bruts),
+    `NouvelleTerreBridge.MOD_ID`/`LOGGER`/`config.isTunnelVocal()` et `ClientConfig.modeVocal` —
+    trois points à remplacer par l'équivalent de l'addon, rien d'autre ;
+  - aucune autre classe du mod ne cite `vocal/` hormis `VocalIntegration.init` et
+    `CommandeVocal::enregistrer` (deux lignes dans les points d'entrée).
+  ⚠ À l'extraction, l'**identifiant du canal changera** (`<addon>:vocal`) : client et serveur
+  devront avoir le même composant (mod ou addon), sinon le tunnel est simplement indisponible
+  et le vocal reste en UDP.
 
 ## Parchemin (1.3.0, écran refait en 2.2.3)
 - Item `nouvelle-terre-bridge:parchemin` — terminal portatif, clic droit → `HubScreen`.
@@ -999,8 +1012,8 @@ vocal/                           ← Tunnel vocal Simple Voice Chat — voir « 
   SocketUdp.java           → Socket UDP de secours si celui de Simple Voice Chat est introuvable
   TunnelServeur.java       → Adresses fictives 240.0.0.0/4 ↔ joueurs, envoi par la connexion
   TunnelClient.java        → (CLIENT) envoi/réception, mode choisi, disponibilité sur ce serveur
-  SocketClientTunnel.java  → (CLIENT) socket donné à Simple Voice Chat en mode « minecraft »
-  CommandeVocal.java       → (CLIENT) /vocal, /vocal udp, /vocal minecraft
+  SocketClientTunnel.java  → (CLIENT) socket donné à Simple Voice Chat en mode « tcp »
+  CommandeVocal.java       → (CLIENT) /vocal, /vocal udp, /vocal tcp
 
 location/                        ← Location d'objets — voir « Architecture Location »
   LocationManager.java     → Singleton locations.json : offres, contrats, retours, étiquette

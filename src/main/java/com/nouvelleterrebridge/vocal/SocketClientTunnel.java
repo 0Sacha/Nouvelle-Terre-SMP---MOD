@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
- * Transport du client vocal en mode « minecraft » : tout passe par la connexion du jeu.
+ * Transport du client vocal en mode « tcp » : tout passe par la connexion du jeu.
  * L'adresse de destination donnée par Simple Voice Chat est ignorée à l'envoi, et
  * rendue telle quelle comme origine des paquets reçus.
  */
