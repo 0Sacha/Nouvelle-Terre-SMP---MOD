@@ -89,9 +89,13 @@ abuser. D'où :
   plage réservée 240.0.0.0/4, qui n'existe pas sur Internet. Rien n'est jamais envoyé
   vers ces adresses par le réseau : elles ne servent qu'à reconnaître le joueur.
 
+Ces protections sont arrivées en **2.4.1**, après une relecture de sécurité. La 2.4.0 ne les
+a pas : **ne pas passer un serveur en `/vocal tcp` avec la 2.4.0.** En mode `udp`, la 2.4.0
+ne déclare même pas le canal du tunnel, ces paquets ne peuvent donc pas l'atteindre.
+
 ### Limites et risques connus — à lire
 - **Pas encore testé en jeu** à la date de ce document : le code compile, mais il doit être
-  essayé (instance de test, puis avec plusieurs joueurs) avant d'aller en production.
+  essayé (instance de test, puis avec plusieurs joueurs) avant de passer un serveur en `tcp`.
 - **En mode `tcp`, toute la voix passe par le code de l'addon**, UDP compris pour les
   joueurs restés sur une ancienne version. Un bug dans l'addon couperait donc le vocal de
   tout le monde (pas le jeu). Pour limiter ce risque, la partie UDP est confiée au socket

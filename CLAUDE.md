@@ -158,8 +158,11 @@ joueurs — en premier lieu la mémoire laissée par défaut dans le lanceur.
 ## Convention de version
 - Format : `x.y.z` semver (dans `gradle.properties` → `mod_version`) — le suffixe `-beta` a été abandonné en 1.0.0
 - **Incrémenter la version avant chaque rebuild/push.**
-- Version actuelle : `2.4.0` (tunnel vocal — voir « Tunnel vocal », **non publiée, en test**)
-  - 2.4.0 : tunnel vocal, `/vocal udp|tcp` réservé aux admins (udp par défaut)
+- Version actuelle : `2.4.1` (tunnel vocal — voir « Tunnel vocal »)
+  - 2.4.1 : garde-fous du tunnel (taille des paquets, débit par joueur). ⚠ Ne pas passer un
+    serveur en `/vocal tcp` avec la 2.4.0 : elle n'a pas ces garde-fous.
+  - 2.4.0 : tunnel vocal, `/vocal udp|tcp` réservé aux admins (udp par défaut). Fusionnée et
+    déployée le 29/11 avant tout test en jeu.
   - 2.3.1 : plus aucun texte gras ni ombré dans les écrans (`client/Texte`), infobulles du « Tout vendre »
   - 2.3.0 : « Tout vendre » au Shop Serveur, module de vente pour sacs à dos
   - 2.2.3 : Parchemin refait sur le modèle du Guide (liste + volet de détail, icônes d'objets)
