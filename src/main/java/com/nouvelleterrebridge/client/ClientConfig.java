@@ -20,6 +20,8 @@ public class ClientConfig {
     // ── Général ───────────────────────────────────────────────────────────────
     public boolean discordRPCEnabled = true;
     public String  discordRPCServer  = "91.197.6.86";
+    /** Transport du vocal : « udp » (défaut) ou « minecraft » (tunnel). Réglé par /vocal. */
+    public String  modeVocal         = "udp";
 
     // ── HUD ───────────────────────────────────────────────────────────────────
 

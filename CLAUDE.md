@@ -158,7 +158,8 @@ joueurs — en premier lieu la mémoire laissée par défaut dans le lanceur.
 ## Convention de version
 - Format : `x.y.z` semver (dans `gradle.properties` → `mod_version`) — le suffixe `-beta` a été abandonné en 1.0.0
 - **Incrémenter la version avant chaque rebuild/push.**
-- Version actuelle : `2.3.1` (vente rapide — voir « Vente rapide »)
+- Version actuelle : `2.4.0` (tunnel vocal — voir « Tunnel vocal », **non publiée, en test**)
+  - 2.4.0 : tunnel vocal, `/vocal udp|minecraft` (désactivé côté serveur par défaut)
   - 2.3.1 : plus aucun texte gras ni ombré dans les écrans (`client/Texte`), infobulles du « Tout vendre »
   - 2.3.0 : « Tout vendre » au Shop Serveur, module de vente pour sacs à dos
   - 2.2.3 : Parchemin refait sur le modèle du Guide (liste + volet de détail, icônes d'objets)
@@ -581,6 +582,42 @@ sac qui la porte revend seul, toutes les 5 s, tout ce qu'il contient de rachetab
 - Le modèle superpose le fond de module **du mod de sacs** (référencé, pas copié) et notre
   losange or. Sans Sophisticated Backpacks, ni l'objet ni la recette n'existent.
 
+## Tunnel vocal (2.4.0, package `vocal`)
+
+Demande de Sacha (29/11), en vue de l'hébergement local : pouvoir faire passer la voix de
+**Simple Voice Chat** par la connexion du jeu (port 25565, TCP) au lieu de son port UDP 24454,
+au choix de chaque joueur. L'UDP reste le défaut : en TCP, un paquet perdu retarde la voix
+**et le jeu** de ce joueur.
+
+- **Choix du joueur** : `/vocal` (état), `/vocal udp`, `/vocal minecraft`. Commande **cliente**
+  (`CommandeVocal`, `RegisterClientCommandsEvent`) : c'est le client qui choisit son transport.
+  Gardé dans `nouvelle-terre-client.json` (`modeVocal`), appliqué à la **connexion suivante**
+  (Simple Voice Chat choisit son transport en se connectant, l'API n'offre pas de reconnexion).
+- **Côté serveur** : option `tunnelVocal` de `config/nouvelle-terre-bridge.json`, **`false` par
+  défaut**, à ajouter à la main dans un fichier existant puis redémarrer. Désactivée, le mod ne
+  se branche pas du tout sur Simple Voice Chat (comportement d'origine strict).
+  ⚠ Activée, le transport de **toute** la voix passe par `SocketServeurMixte`, UDP compris : un
+  bug y couperait le vocal de tous. La partie UDP est donc le socket d'origine de Simple Voice
+  Chat (`VoicechatSocketImpl`, instancié par réflexion — classe hors API), le mixte ne fait que
+  fusionner deux files de lecture et aiguiller l'envoi. Repli sur `SocketUdp` si la classe change.
+- **API utilisée** : `VoicechatServerStartingEvent.setSocketImplementation` et
+  `ClientVoicechatInitializationEvent.setSocketImplementation` (API `voicechat-api` 2.6.20,
+  `compileOnly`, dépôt `maven.maxhenkel.de`). `PluginVocal` est découvert par Simple Voice Chat
+  via `@ForgeVoicechatPlugin`. Si un autre addon a déjà remplacé le transport, on n'y touche pas.
+- **Adresses fictives** (`TunnelServeur`) : Simple Voice Chat reconnaît un client à l'adresse de
+  ses paquets et lui répond là. Un joueur en tunnel reçoit une adresse de la plage réservée
+  240.0.0.0/4 ; l'aiguillage se fait **par la plage** et non par la table, pour qu'un paquet
+  destiné à un joueur parti ne reparte pas en UDP. Table vidée à la déconnexion.
+- **Canal `nouvelle-terre-bridge:vocal`** déclaré **à part de `NtNet`** et **facultatif**
+  (`optional()`) : tous les canaux de `NtNet` sont obligatoires, et un canal obligatoire de plus
+  aurait pu faire refuser les clients 2.3.1 par un serveur 2.4.0. Traité sur le **fil réseau**
+  (`HandlerThread.NETWORK`) : sur le fil principal, chaque paquet attendrait le tick suivant.
+- **Disponibilité** : un serveur dédié ne déclare le canal que si `tunnelVocal` est vrai ; le
+  client le sait par `hasChannel`. En solo le canal existe toujours, c'est l'option qui fait foi.
+  Choisir `minecraft` sur un serveur qui ne le propose pas laisse le vocal en UDP, avec un message.
+- Joueurs de versions mélangées : un client 2.3.1 reste en UDP et entend les joueurs en tunnel
+  (le mélange des voix se fait sur le serveur, quel que soit le transport de chacun).
+
 ## Parchemin (1.3.0, écran refait en 2.2.3)
 - Item `nouvelle-terre-bridge:parchemin` — terminal portatif, clic droit → `HubScreen`.
   Nom identique en fr_fr et en_us : « Parchemin » (traduire par « Scroll » cassait la DA RP).
@@ -952,6 +989,18 @@ sac/                             ← Module de vente pour sacs à dos — voir �
   SacIntegration.java      → Enregistre le module si Sophisticated Core est présent ;
                              seule classe du package que le reste du mod peut citer
   ModuleVenteItem.java     → L'amélioration et son `Wrapper` (vente toutes les 5 s, sac porté)
+
+vocal/                           ← Tunnel vocal Simple Voice Chat — voir « Tunnel vocal »
+  VocalIntegration.java    → Canal facultatif `vocal`, listeners ; seule classe que le reste
+                             du mod cite (aucun type de Simple Voice Chat)
+  PluginVocal.java         → @ForgeVoicechatPlugin : branche le socket serveur si tunnelVocal
+  PluginVocalClient.java   → (CLIENT) choisit le socket client selon /vocal
+  SocketServeurMixte.java  → UDP d'origine + paquets du tunnel, aiguillage par adresse
+  SocketUdp.java           → Socket UDP de secours si celui de Simple Voice Chat est introuvable
+  TunnelServeur.java       → Adresses fictives 240.0.0.0/4 ↔ joueurs, envoi par la connexion
+  TunnelClient.java        → (CLIENT) envoi/réception, mode choisi, disponibilité sur ce serveur
+  SocketClientTunnel.java  → (CLIENT) socket donné à Simple Voice Chat en mode « minecraft »
+  CommandeVocal.java       → (CLIENT) /vocal, /vocal udp, /vocal minecraft
 
 location/                        ← Location d'objets — voir « Architecture Location »
   LocationManager.java     → Singleton locations.json : offres, contrats, retours, étiquette

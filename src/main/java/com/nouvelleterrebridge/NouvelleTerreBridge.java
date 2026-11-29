@@ -161,6 +161,10 @@ public class NouvelleTerreBridge {
         if (net.neoforged.fml.ModList.get().isLoaded("sophisticatedcore"))
             com.nouvelleterrebridge.sac.SacIntegration.enregistrer(ITEMS);
 
+        // Tunnel vocal : ne fait rien sans Simple Voice Chat. Le canal réseau est
+        // facultatif, un client plus ancien se connecte quand même.
+        com.nouvelleterrebridge.vocal.VocalIntegration.init(modEventBus);
+
         ITEMS.register(modEventBus);
         ONGLETS.register(modEventBus);
         modEventBus.addListener(this::onBuildCreativeTabs);
