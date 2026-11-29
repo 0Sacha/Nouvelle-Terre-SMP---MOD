@@ -62,6 +62,8 @@ Une phrase qui dit ce que c'est et où ça se trouve.
 - **`<!-- retirer: Nom | pourquoi -->`** : un par mod que les joueurs doivent **supprimer**
   (remplacé, devenu inutile, incompatible). Le bot en fait l'encadré « Mods à supprimer », placé
   avant « Mods à ajouter » dans le message d'installation.
+- **`<!-- etape: texte -->`** : étape en plus, placée en tête de la marche à suivre (ex. changer
+  la version de NeoForge). Le gras Markdown y est permis.
 - **Liens des mods à ajouter** : toujours vers la **version exacte** installée sur le serveur
   (Modrinth `…/version/<id>`, CurseForge `…/files/<id>`), jamais la page générale du mod.
 
