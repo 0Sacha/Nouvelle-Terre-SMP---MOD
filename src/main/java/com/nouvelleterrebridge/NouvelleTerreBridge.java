@@ -74,6 +74,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -305,6 +307,13 @@ public class NouvelleTerreBridge {
     private static final int  RETRAIT_MAX = 200_000;
 
     @net.neoforged.bus.api.SubscribeEvent
+    public void onServerAboutToStart(ServerAboutToStartEvent event) {
+        // Recrée les fils du répartiteur s'ils ont été arrêtés par un serveur précédent
+        // (en solo, plusieurs mondes se succèdent dans la même JVM).
+        EventDispatcher.demarrer();
+    }
+
+    @net.neoforged.bus.api.SubscribeEvent
     public void onServerStarted(ServerStartedEvent event) {
         serveur = event.getServer();
         // Les recettes ne sont chargées qu'au démarrage du serveur : c'est
@@ -317,6 +326,16 @@ public class NouvelleTerreBridge {
         // Dernières écritures regroupées, avant que le serveur ne s'arrête
         com.nouvelleterrebridge.util.SauvegardeDifferee.vider();
         serveur = null;
+    }
+
+    /**
+     * Arrête les fils d'arrière-plan du mod. Sur ServerStoppedEvent et non ServerStoppingEvent :
+     * pendant l'arrêt, le mod envoie encore SERVER_STOP puis un PLAYER_LEAVE par joueur expulsé,
+     * qui échoueraient si le client HTTP était déjà fermé.
+     */
+    @net.neoforged.bus.api.SubscribeEvent
+    public void onServerStopped(ServerStoppedEvent event) {
+        EventDispatcher.arreter();
     }
 
     // Blocs cassés → drops réels (fortune/silk touch inclus)

@@ -164,7 +164,8 @@ joueurs — en premier lieu la mémoire laissée par défaut dans le lanceur.
 ## Convention de version
 - Format : `x.y.z` semver (dans `gradle.properties` → `mod_version`) — le suffixe `-beta` a été abandonné en 1.0.0
 - **Incrémenter la version avant chaque rebuild/push.**
-- Version actuelle : `2.4.1` (tunnel vocal — voir « Tunnel vocal »)
+- Version actuelle : `2.4.2` (arrêt propre du serveur — voir « Fils d'arrière-plan »)
+  - 2.4.2 : le serveur dédié ne restait plus bloqué à l'arrêt (fils daemon, arrêtés sur `ServerStoppedEvent`)
   - 2.4.1 : garde-fous du tunnel (taille des paquets, débit par joueur). ⚠ Ne pas passer un
     serveur en `/vocal tcp` avec la 2.4.0 : elle n'a pas ces garde-fous.
   - 2.4.0 : tunnel vocal, `/vocal udp|tcp` réservé aux admins (udp par défaut). Fusionnée et
@@ -1043,6 +1044,7 @@ mixin/                           ← 3 mixins seulement, le reste passe par des 
 
 util/
   FichierSur.java          → Écriture atomique des JSON (fichier temporaire + renommage)
+  FilsDaemon.java          → Fabrique de fils daemon nommés et arrêt borné d'un executor (2.4.2)
   SauvegardeDifferee.java  → Regroupe les écritures des fichiers modifiés à haute fréquence
                              (production, quêtes, virements) : au plus une toutes les 5 s
 
@@ -1503,6 +1505,37 @@ Avant la 2.2.0 chaque widget avait ses champs dans `ClientConfig` (`coordsX`,
 - Aucun code `§l` dans les écrans. Les 67 appels ombrés et 68 `§l` ont été retirés en 2.3.1 ;
   signalé une première fois en 1.5.0 (LeBonCube), puis à nouveau sur le « Tout vendre ».
 - Les messages de chat des commandes (`EconomieCommand`…) gardent leur gras : hors écrans.
+
+## Fils d'arrière-plan et arrêt du serveur (2.4.2)
+
+Avant la 2.4.2, le serveur dédié restait bloqué après « All dimensions are saved » : deux
+executors créés avec la fabrique par défaut (fils **non-daemon** `pool-N-thread-1`) n'étaient
+jamais arrêtés, et la JVM ne se ferme pas tant qu'il en reste un. Ce n'était pas `QuestManager`
+(il n'a aucun fil) mais :
+- `EventDispatcher.scheduler`, qui réessaie toutes les N secondes de vider la file vers le bot ;
+- un executor créé dans `ServerEvents` **à chaque démarrage**, juste pour envoyer `MARKET_SYNC`
+  3 s plus tard.
+
+Règles, à garder pour tout nouveau fil :
+- ⚠ **Tout executor du mod se crée avec `util/FilsDaemon.fabrique("NT-Bridge-…")`** (daemon et
+  nommé). Jamais `Executors.newXxx()` sans fabrique, jamais `new Thread` sans `setDaemon(true)`.
+- `EventDispatcher` possède les seuls fils serveur : planificateur `NT-Bridge-EventDispatcher`,
+  client HTTP sur l'executor `NT-Bridge-HttpClient`. Une tâche différée passe par
+  `EventDispatcher.planifier()`, pas par un executor de plus.
+- **Cycle de vie** : `demarrer()` au chargement du mod et sur `ServerAboutToStartEvent` (en solo,
+  plusieurs serveurs se succèdent dans la même JVM, et un executor arrêté ne repart pas) ;
+  `arreter()` sur **`ServerStoppedEvent`** — pas `ServerStoppingEvent` : pendant l'arrêt, le mod
+  envoie encore `SERVER_STOP` puis un `PLAYER_LEAVE` par joueur expulsé.
+- `arreter()` laisse **3 secondes au total** aux envois en cours (`HttpClient.shutdown` +
+  `awaitTermination`), puis `shutdownNow()`. `HttpClient.shutdown()` n'arrête pas un executor
+  fourni : il est arrêté à part.
+- **Aucun événement perdu** : un envoi qui échoue ou est interrompu passe par `EventQueue`, qui
+  écrit `config/nouvelle-terre-queue.json` à chaque ajout et le recharge au démarrage. Après
+  l'arrêt, `envoyerJson` met directement en file.
+- Fils côté client, déjà daemon : `LeBonCube-images` (`RemoteImage`), Discord RPC ; côté vocal :
+  `NouvelleTerre-Vocal-UDP`, qui s'arrête avec le socket de Simple Voice Chat.
+- Vérifié hors jeu le 08/12 avec un programme Java reproduisant les deux executors : l'ancien
+  code bloque la JVM avec exactement deux fils `pool-N-thread-1`, le nouveau la laisse se fermer.
 
 ## Couleurs communes (HdvScreen / BankScreen)
 ```java

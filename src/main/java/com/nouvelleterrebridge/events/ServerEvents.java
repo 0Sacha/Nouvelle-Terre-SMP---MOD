@@ -8,7 +8,6 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -27,10 +26,10 @@ public class ServerEvents {
             data.put("maxPlayers", server.getMaxPlayers());
             EventDispatcher.envoyer("SERVER_START", data);
 
-            // Petite pause pour laisser le bot traiter SERVER_START avant le sync marché
-            Executors.newSingleThreadScheduledExecutor().schedule(
-                EventDispatcher::envoyerSyncMarche, 3, TimeUnit.SECONDS
-            );
+            // Petite pause pour laisser le bot traiter SERVER_START avant le sync marché.
+            // Sur le fil du répartiteur : un executor créé ici à chaque démarrage (fil
+            // non-daemon, jamais arrêté) empêchait la JVM de se fermer (corrigé en 2.4.2).
+            EventDispatcher.planifier(EventDispatcher::envoyerSyncMarche, 3, TimeUnit.SECONDS);
         });
 
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> {
