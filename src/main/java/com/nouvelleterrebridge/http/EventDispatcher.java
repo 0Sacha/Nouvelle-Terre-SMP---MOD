@@ -20,6 +20,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.nouvelleterrebridge.util.FilsDaemon;
+
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -32,27 +35,106 @@ import java.util.function.Consumer;
 public class EventDispatcher {
 
     private static final Gson GSON = new Gson();
-    private static HttpClient httpClient;
     private static ModConfig config;
     // volatile : écrit depuis les threads du client HTTP, lu depuis le thread serveur
     private static volatile boolean botEnLigne = false;
-    private static final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+
+    // ⚠ Fils daemon et nommés, arrêtés à l'arrêt du serveur (arreter) puis recréés au
+    // démarrage suivant (demarrer). Avec la fabrique par défaut, ces fils non-daemon
+    // empêchaient la JVM de se fermer : le serveur dédié restait bloqué après
+    // « All dimensions are saved » (corrigé en 2.4.2).
+    private static volatile ScheduledExecutorService scheduler;
+    private static volatile HttpClient httpClient;
+    /** Executor du client HTTP : HttpClient.shutdown() n'arrête pas un executor fourni. */
+    private static volatile ExecutorService httpExecutor;
+
+    /** Délai maximal accordé aux envois en cours quand le serveur s'arrête. */
+    private static final long DELAI_ARRET_MS = 3_000;
 
     public static void init(ModConfig cfg) {
         config = cfg;
-        httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(5))
-                .build();
-
-        // Vérifie périodiquement si le bot est revenu en ligne pour vider la file
-        scheduler.scheduleAtFixedRate(
-                EventDispatcher::tenterVideFileAttente,
-                config.getDelaiVideFileAttente(),
-                config.getDelaiVideFileAttente(),
-                TimeUnit.SECONDS
-        );
-
+        demarrer();
         NouvelleTerreBridge.LOGGER.info("[EventDispatcher] Initialisé, cible : {}", config.getBotUrl());
+    }
+
+    /**
+     * Crée le client HTTP et la tâche qui vide la file d'attente, s'ils n'existent pas ou ont
+     * été arrêtés. Appelé au chargement du mod puis à chaque démarrage de serveur : en solo,
+     * plusieurs serveurs se succèdent dans la même JVM, et un executor arrêté ne repart pas.
+     */
+    public static synchronized void demarrer() {
+        if (config == null) return;
+        if (httpClient == null) {
+            httpExecutor = Executors.newCachedThreadPool(FilsDaemon.fabrique("NT-Bridge-HttpClient"));
+            httpClient = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(5))
+                    .executor(httpExecutor)
+                    .build();
+        }
+        if (scheduler == null || scheduler.isShutdown()) {
+            scheduler = Executors.newSingleThreadScheduledExecutor(FilsDaemon.fabrique("NT-Bridge-EventDispatcher"));
+            // Vérifie périodiquement si le bot est revenu en ligne pour vider la file
+            scheduler.scheduleAtFixedRate(
+                    EventDispatcher::tenterVideFileAttente,
+                    config.getDelaiVideFileAttente(),
+                    config.getDelaiVideFileAttente(),
+                    TimeUnit.SECONDS
+            );
+        }
+    }
+
+    /**
+     * Arrête proprement les fils du répartiteur (appelé à l'arrêt du serveur) : les envois
+     * en cours ont jusqu'à 3 secondes pour aboutir, puis sont interrompus.
+     *
+     * Rien n'est perdu : un envoi qui échoue ou qui est interrompu passe par
+     * {@link EventQueue}, qui écrit la file sur le disque à chaque ajout et la recharge au
+     * démarrage suivant. Un événement émis après l'arrêt y va directement.
+     */
+    public static synchronized void arreter() {
+        long echeance = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(DELAI_ARRET_MS);
+
+        ScheduledExecutorService s = scheduler;
+        HttpClient c = httpClient;
+        ExecutorService e = httpExecutor;
+        scheduler = null;
+        httpClient = null;
+        httpExecutor = null;
+
+        if (s != null) s.shutdown();
+        if (c != null) {
+            c.shutdown();   // n'accepte plus de requête, laisse finir celles en cours
+            try {
+                if (!c.awaitTermination(FilsDaemon.restant(echeance))) {
+                    c.shutdownNow();
+                    NouvelleTerreBridge.LOGGER.warn("[EventDispatcher] Envois vers le bot encore en cours à l'arrêt : interrompus, mis en file.");
+                }
+            } catch (InterruptedException ex) {
+                c.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
+        }
+        FilsDaemon.arreter(s, echeance, "EventDispatcher");
+        FilsDaemon.arreter(e, echeance, "EventDispatcher");
+
+        int enAttente = EventQueue.getInstance().taille();
+        if (enAttente > 0) {
+            NouvelleTerreBridge.LOGGER.info("[EventDispatcher] {} événement(s) non envoyé(s) gardé(s) sur le disque, renvoyé(s) au prochain démarrage.", enAttente);
+        }
+    }
+
+    /**
+     * Exécute une tâche après un délai, sur le fil du répartiteur. Sans fil disponible
+     * (serveur en cours d'arrêt), la tâche est ignorée.
+     */
+    public static void planifier(Runnable tache, long delai, TimeUnit unite) {
+        ScheduledExecutorService s = scheduler;
+        if (s == null || s.isShutdown()) return;
+        try {
+            s.schedule(tache, delai, unite);
+        } catch (java.util.concurrent.RejectedExecutionException ignore) {
+            // arrêté entre-temps
+        }
     }
 
     /**
@@ -78,8 +160,14 @@ public class EventDispatcher {
                 .POST(HttpRequest.BodyPublishers.ofString(json))
                 .build();
 
+        HttpClient client = httpClient;
+        if (client == null) {
+            // Répartiteur arrêté (serveur en cours d'arrêt) : gardé pour le prochain démarrage
+            EventQueue.getInstance().ajouter(type, json);
+            return;
+        }
         // Requête asynchrone pour ne pas bloquer le thread du serveur
-        httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+        client.sendAsync(request, HttpResponse.BodyHandlers.ofString())
                 .thenAccept(response -> {
                     if (response.statusCode() >= 200 && response.statusCode() < 300) {
                         if (!botEnLigne) {
@@ -111,6 +199,8 @@ public class EventDispatcher {
     private static void tenterVideFileAttente() {
         EventQueue queue = EventQueue.getInstance();
         if (queue.estVide()) return;
+        HttpClient client = httpClient;
+        if (client == null) return;
 
         HttpRequest healthCheck = HttpRequest.newBuilder()
                 .uri(URI.create(config.getBotUrl() + "/health"))
@@ -119,7 +209,7 @@ public class EventDispatcher {
                 .build();
 
         try {
-            HttpResponse<Void> response = httpClient.send(healthCheck, HttpResponse.BodyHandlers.discarding());
+            HttpResponse<Void> response = client.send(healthCheck, HttpResponse.BodyHandlers.discarding());
             if (response.statusCode() < 200 || response.statusCode() >= 300) return;
             botEnLigne = true;
         } catch (Exception e) {
@@ -177,7 +267,9 @@ public class EventDispatcher {
                 .header("X-Secret", config.getSharedSecret())
                 .GET()
                 .build();
-        httpClient.sendAsync(req, HttpResponse.BodyHandlers.ofString())
+        HttpClient client = httpClient;
+        if (client == null) return;   // serveur en cours d'arrêt
+        client.sendAsync(req, HttpResponse.BodyHandlers.ofString())
                 .thenAccept(resp -> {
                     if (resp.statusCode() != 200) {
                         NouvelleTerreBridge.LOGGER.warn("[EventDispatcher] /joueur/{} → HTTP {} : {}",
@@ -216,7 +308,9 @@ public class EventDispatcher {
                 .header("X-Secret", config.getSharedSecret())
                 .GET()
                 .build();
-        httpClient.sendAsync(req, HttpResponse.BodyHandlers.ofString())
+        HttpClient client = httpClient;
+        if (client == null) { server.execute(() -> onSuccess.accept(new ArrayList<>())); return; }
+        client.sendAsync(req, HttpResponse.BodyHandlers.ofString())
                 .thenAccept(resp -> {
                     if (resp.statusCode() != 200) {
                         NouvelleTerreBridge.LOGGER.warn("[EventDispatcher] /personnages → HTTP {} : {}",
@@ -274,7 +368,9 @@ public class EventDispatcher {
                 .header("X-Secret", config.getSharedSecret())
                 .GET()
                 .build();
-        httpClient.sendAsync(req, HttpResponse.BodyHandlers.ofString())
+        HttpClient client = httpClient;
+        if (client == null) { server.execute(() -> onResult.accept(null)); return; }
+        client.sendAsync(req, HttpResponse.BodyHandlers.ofString())
                 .thenAccept(resp -> {
                     if (resp.statusCode() != 200) {
                         NouvelleTerreBridge.LOGGER.warn("[EventDispatcher] /personnages/{} → HTTP {}", pseudo, resp.statusCode());
